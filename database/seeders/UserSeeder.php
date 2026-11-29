@@ -12,9 +12,8 @@ use Illuminate\Database\Seeder;
 /**
  * UserSeeder
  *
- * The roles (admin, and config/auth.php registration.default_role), one admin to sign in with
- * (admin@admin.com / password), and some accounts with the default role so the users list has something to show;
- * drop those for production.
+ * The roles (admin, and config/auth.php registration.default_role) and one admin to sign in with
+ * (admin@admin.com / password).
  */
 class UserSeeder extends Seeder
 {
@@ -41,15 +40,5 @@ class UserSeeder extends Seeder
             'name' => 'Admin User',
             'email' => 'admin@admin.com',
         ]));
-
-        // joined over the last few weeks, a few still unconfirmed
-        foreach (range(1, 24) as $i) {
-            $joined = now()->subDays(random_int(0, 40))->subMinutes(random_int(0, 1440));
-
-            Workspaces::provision(User::factory()->role(Registration::defaultRole())->create([
-                'created_at' => $joined,
-                'email_verified_at' => $i % 6 === 0 ? null : $joined->copy()->addMinutes(random_int(5, 600))->min(now()),
-            ]));
-        }
     }
 }
