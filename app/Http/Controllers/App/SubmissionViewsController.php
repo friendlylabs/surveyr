@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Form;
 use App\Models\SubmissionView;
 use App\Support\SubmissionFilters;
-use App\Support\SurveyAnswers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -83,7 +82,7 @@ class SubmissionViewsController extends Controller
             'filters' => ['required', 'json'],
         ]);
 
-        $fields = SubmissionFilters::fields(SurveyAnswers::questions($form->content));
+        $fields = SubmissionFilters::fieldsFor($form);
 
         return [
             'name' => $data['name'] ?? $view->name,

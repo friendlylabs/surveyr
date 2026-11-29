@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\FlagGroup;
+use App\Models\Form;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -16,9 +18,18 @@ use Illuminate\Support\Carbon;
  * Rules on different questions must all match; rules on the same question match when any of them does. What a rule
  * can say depends on its question: text (contains, is, ...), number (greater than, between, ...), choice (is any of,
  * is none of) or file (only whether there is one); every kind can ask for an empty or a filled answer.
+ *
+ * A form with a flag group also filters on its responses' flag, as one more field (FLAG, which no question can be named:
+ * names never hold "@"): is any of / is none of its flags, "Unflagged" (UNFLAGGED) among them; empty is unflagged.
  */
 class SubmissionFilters
 {
+    /** The flag's field name: not a question's (question names never hold "@"). */
+    const FLAG = '@flag';
+
+    /** The "Unflagged" choice of the flag's field. */
+    const UNFLAGGED = 'none';
+
     /** Most rules one filter keeps. */
     const MAX_RULES = 20;
 
@@ -49,14 +60,29 @@ class SubmissionFilters
     }
 
     /**
-     * The questions a filter can use, with their kind and choices, keyed by name (the panel's config).
+     * What a filter on the form's responses can use: its questions and, with a flag group, its flag (fields()).
+     *
+     * @return array<string, array{title: string, kind: string, choices: array<string, string>}>
+     */
+    public static function fieldsFor(Form $form): array
+    {
+        return self::fields(SurveyAnswers::questions($form->content), $form->flagGroup);
+    }
+
+    /**
+     * The questions a filter can use, with their kind and choices, keyed by name (the panel's config); with a flag group,
+     * its flag first (FLAG: its flags and "Unflagged").
      *
      * @param  list<array{name: string, title: string, type: string, kind: string, choices: array<string, string>}>  $questions
      * @return array<string, array{title: string, kind: string, choices: array<string, string>}>
      */
-    public static function fields(array $questions): array
+    public static function fields(array $questions, ?FlagGroup $flagGroup = null): array
     {
         $fields = [];
+        if ($flagGroup) {
+            $choices = collect($flagGroup->flags)->pluck('label', 'key')->put(self::UNFLAGGED, __('Unflagged'))->all();
+            $fields[self::FLAG] = ['title' => __('Flag'), 'kind' => 'choice', 'choices' => $choices];
+        }
         foreach ($questions as $question) {
             // the name goes into a JSON path, so only plain names are filterable
             if (preg_match('/^[\pL\pN _.-]+$/u', $question['name']) !== 1) {
@@ -127,7 +153,9 @@ class SubmissionFilters
         foreach (collect($filters['rules'] ?? [])->groupBy('question') as $question => $rules) {
             $query->where(function (Builder $group) use ($question, $rules) {
                 foreach ($rules as $rule) {
-                    $group->orWhere(fn (Builder $one) => self::rule($one, 'data->'.$question, $rule['operator'], $rule['value']));
+                    $group->orWhere(fn (Builder $one) => $question === self::FLAG
+                        ? self::flagRule($one, $rule['operator'], $rule['value'])
+                        : self::rule($one, 'data->'.$question, $rule['operator'], $rule['value']));
                 }
             });
         }
@@ -188,6 +216,27 @@ class SubmissionFilters
             'notIn' => $query->where(fn (Builder $q) => $q->whereNull($path)->orWhereNot(fn (Builder $not) => self::anyOf($not, $path, $value))),
             'empty' => $query->where(fn (Builder $q) => $q->whereNull($path)->orWhere($path, '')->orWhere($path, '[]')),
             'notEmpty' => $query->whereNotNull($path)->where($path, '<>', '')->where($path, '<>', '[]'),
+        };
+    }
+
+    /**
+     * One rule on the flag column: the flag is (not) any of the keys, UNFLAGGED standing for none; empty is unflagged.
+     *
+     * @param  list<string>|null  $keys
+     */
+    private static function flagRule(Builder $query, string $operator, ?array $keys): void
+    {
+        $flags = array_values(array_diff($keys ?? [], [self::UNFLAGGED]));
+        $unflagged = in_array(self::UNFLAGGED, $keys ?? [], true);
+
+        match ($operator) {
+            'in' => $query->where(fn (Builder $q) => $q->when($flags, fn (Builder $q) => $q->whereIn('flag', $flags))
+                ->when($unflagged, fn (Builder $q) => $q->orWhereNull('flag'))),
+            'notIn' => $query->where(fn (Builder $q) => $q->when($flags, fn (Builder $q) => $q->where(fn (Builder $q) => $q->whereNotIn('flag', $flags)->orWhereNull('flag')))
+                ->when($unflagged, fn (Builder $q) => $q->whereNotNull('flag'))),
+            'empty' => $query->whereNull('flag'),
+            'notEmpty' => $query->whereNotNull('flag'),
+            default => null,
         };
     }
 

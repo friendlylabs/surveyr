@@ -1,9 +1,10 @@
 {{--
     One response in a side panel (pages/responses.js fills it from FormResponsesController@show): its reference and
-    when it came in, the answers read-only in the form, stepping to the newer / older one, and archiving (or restoring)
-    it.
+    when it came in, the answers read-only in the form, stepping to the newer / older one, its flag (who set it when, over
+    the answers) and archiving (or restoring) it.
 --}}
 <x-dialog.offcanvas id="responsePanel" size="lg" :title="__('Response')" subtitle="">
+    <p class="pc-response-flagged" data-response-flagged hidden></p>
     <div id="responseView" class="pc-response-view" aria-live="polite"></div>
 
     <x-slot:footer>
@@ -16,6 +17,12 @@
             </button>
         </div>
         <div class="ms-auto flex items-center gap-2">
+            {{-- the response's flag, changed in place (pages/responses.js sets the response and its badge) --}}
+            @if ($canFlag)
+                <div data-response-flag>
+                    @include('app.responses.partials.flag-menu', ['menuId' => 'responseFlagMenu', 'hash' => '', 'flag' => null, 'up' => true])
+                </div>
+            @endif
             @if ($canArchive)
                 <form method="POST" action="{{ route('forms.responses.archive', $form) }}" onsubmit="submitForm(event)" data-response-archive>
                     <input type="hidden" name="responses[]" value="">

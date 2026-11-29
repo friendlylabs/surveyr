@@ -109,7 +109,7 @@ class ExportResponses implements ShouldQueue
     {
         foreach (array_chunk($this->responses, 500) as $ids) {
             $chunk = Submission::withoutGlobalScopes()->whereIn('id', $ids)->where('form_id', $this->form->id)
-                ->with(['collector', 'uploads'])->get()->keyBy('id');
+                ->with(['collector', 'flagger', 'uploads'])->get()->keyBy('id');
             foreach ($ids as $id) {
                 if ($chunk->has($id)) {
                     yield $chunk->get($id);

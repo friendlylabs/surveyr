@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * them. Shown as "responses" in the app.
  */
 #[Fillable(['data', 'meta'])]
-#[Hidden(['id', 'workspace_id', 'form_id', 'collected_by', 'ip_address', 'legacy_key'])]
+#[Hidden(['id', 'workspace_id', 'form_id', 'collected_by', 'ip_address', 'legacy_key', 'flagged_by'])]
 class Submission extends Model
 {
     /** @use HasFactory<SubmissionFactory> */
@@ -40,6 +40,7 @@ class Submission extends Model
             'meta' => 'array',
             'number' => 'integer',
             'archived_at' => 'datetime',
+            'flagged_at' => 'datetime',
         ];
     }
 
@@ -79,6 +80,12 @@ class Submission extends Model
     public function uploads(): HasMany
     {
         return $this->hasMany(Upload::class)->withoutGlobalScopes();
+    }
+
+    /** Who set its flag last. */
+    public function flagger(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'flagged_by');
     }
 
     /** The form answered. */

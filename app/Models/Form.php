@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  * spaces (FormPolicy).
  */
 #[Fillable(['title', 'description', 'content', 'theme', 'opens_at', 'closes_at', 'webhook_url', 'settings'])]
-#[Hidden(['id', 'workspace_id', 'user_id', 'legacy_key', 'access_code', 'webhook_secret'])]
+#[Hidden(['id', 'workspace_id', 'user_id', 'legacy_key', 'access_code', 'webhook_secret', 'flag_group_id'])]
 class Form extends Model
 {
     /** @use HasFactory<FormFactory> */
@@ -100,6 +100,12 @@ class Form extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class);
+    }
+
+    /** The flag group its responses are flagged from, if it uses one. */
+    public function flagGroup(): BelongsTo
+    {
+        return $this->belongsTo(FlagGroup::class);
     }
 
     /** Each call of its webhook (App\Support\Webhooks). */

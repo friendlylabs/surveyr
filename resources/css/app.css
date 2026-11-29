@@ -1233,6 +1233,41 @@
   .pc-filter-rule.pc-filter-rule-pair {
     @apply sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto];
   }
+  /* a flag in the flag group editor (app/flags): its colour swatch, label and remove button */
+  .pc-filter-rule.pc-flag-row {
+    @apply grid-cols-[auto_minmax(0,1fr)_auto] items-center sm:grid-cols-[auto_minmax(0,1fr)_auto];
+  }
+  .pc-flag-color {
+    @apply size-9 flex-none cursor-pointer rounded-pc-control border border-pc-border bg-pc-surface p-1;
+  }
+  .pc-flag-color::-webkit-color-swatch-wrapper {
+    @apply p-0;
+  }
+  .pc-flag-color::-webkit-color-swatch {
+    @apply rounded-[2px] border-0;
+  }
+  .pc-flag-color::-moz-color-swatch {
+    @apply rounded-[2px] border-0;
+  }
+  /* a flag's badge (<x-flag>): tinted with the flag's own colour (--pc-flag, any colour), its text that colour deepened
+     toward the ink so it reads on the tint in light and dark mode */
+  /* a response's flag menu button (app/responses/partials/flag-menu): its badge and a small chevron */
+  .pc-flag-trigger {
+    @apply inline-flex cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent p-0 text-start;
+  }
+  .pc-flag-trigger:hover .pc-badge {
+    @apply brightness-95;
+  }
+  /* who flagged the open response, and when, over its answers in the side panel */
+  .pc-response-flagged {
+    @apply m-0 text-xs text-pc-muted;
+  }
+  .pc-badge.pc-flag {
+    @apply rounded-full;
+    border-color: color-mix(in srgb, var(--pc-flag) 22%, transparent);
+    background-color: color-mix(in srgb, var(--pc-flag) 7%, transparent);
+    color: color-mix(in srgb, var(--pc-flag) 72%, var(--color-pc-ink));
+  }
   .pc-filter-rule [data-filter-remove] {
     @apply opacity-0 transition-opacity;
   }

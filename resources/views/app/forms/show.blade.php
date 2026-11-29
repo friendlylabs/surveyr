@@ -50,6 +50,9 @@
             <div id="formPanel-overview" data-pc-tab-panel="overview" data-pc-open="{{ $tab === 'overview' ? 'true' : 'false' }}" role="tabpanel" aria-labelledby="formTab-overview">
                 @include('app.forms.partials.overview.stats')
                 @include('app.forms.partials.overview.chart')
+                @if ($flagStats)
+                    @include('app.forms.partials.overview.flags')
+                @endif
             </div>
             <div id="formPanel-submissions" class="max-w-5xl" data-pc-tab-panel="submissions" data-pc-open="{{ $tab === 'submissions' ? 'true' : 'false' }}" role="tabpanel" aria-labelledby="formTab-submissions">
                 @include('app.forms.partials.overview.submissions')
@@ -60,6 +63,7 @@
                         @include('app.forms.partials.settings.general')
                         @include('app.forms.partials.settings.access')
                         @include('app.forms.partials.settings.submission')
+                        @include('app.forms.partials.settings.flags')
                     </div>
                 </div>
             @endif

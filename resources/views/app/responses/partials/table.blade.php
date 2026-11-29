@@ -56,6 +56,25 @@
                 <i class="fa-regular fa-paperclip text-base" aria-hidden="true"></i>{{ __('Export attachments') }}
             </button>
         @endif
+        @if ($canFlag)
+            {{-- Flag as: one item per flag, then clearing; each posts the ticked rows --}}
+            <div class="pc-dropdown-divider"></div>
+            @foreach ($flagGroup->flags as $flag)
+                <form method="POST" action="{{ route('forms.responses.flag', $form) }}" onsubmit="submitForm(event)" data-pc-bulk-form="responses">
+                    <input type="hidden" name="flag" value="{{ $flag['key'] }}">
+                    <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown">
+                        <span class="pc-dot pc-dot-sm" style="background-color: {{ $flag['color'] }}" aria-hidden="true"></span>{{ __('Flag as :label', ['label' => $flag['label']]) }}
+                    </button>
+                </form>
+            @endforeach
+            <form method="POST" action="{{ route('forms.responses.flag', $form) }}" onsubmit="submitForm(event)" data-pc-bulk-form="responses">
+                <input type="hidden" name="flag" value="">
+                <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown">
+                    <i class="fa-regular fa-bookmark-slash text-base" aria-hidden="true"></i>{{ __('Clear flags') }}
+                </button>
+            </form>
+            <div class="pc-dropdown-divider"></div>
+        @endif
         @if ($canArchive)
             <form method="POST" action="{{ route('forms.responses.archive', $form) }}" onsubmit="submitForm(event)" data-pc-bulk-form="responses">
                 <input type="hidden" name="archive" value="{{ $archived ? 0 : 1 }}">
@@ -73,6 +92,9 @@
     <x-slot:head>
         <x-table.sort column="number" :label="__('Response')" :current="$sort" :direction="$direction" class="pc-col-pin" />
         <x-table.sort column="submitted" :label="__('Submitted')" :current="$sort" :direction="$direction" />
+        @if ($flagGroup)
+            <th>{{ __('Flag') }}</th>
+        @endif
         @foreach ($questions as $question)
             @if (App\Http\Controllers\App\FormResponsesController::sortable($question))
                 <x-table.sort :column="$question['name']" :label="$question['title']" :current="$sort" :direction="$direction" />
@@ -114,6 +136,16 @@
                     <span class="block text-xs text-pc-muted">{{ __('by :name', ['name' => $response->collector->name]) }}</span>
                 @endif
             </td>
+            {{-- its flag: a menu to change it for those who may, the badge alone for the rest --}}
+            @if ($flagGroup)
+                <td class="whitespace-nowrap" data-flag-cell="{{ $response->hash }}">
+                    @if ($canFlag)
+                        @include('app.responses.partials.flag-menu', ['menuId' => 'flagMenu-'.$response->hash, 'hash' => $response->hash, 'flag' => $flagGroup->flag($response->flag)])
+                    @else
+                        <x-flag :flag="$flagGroup->flag($response->flag)" />
+                    @endif
+                </td>
+            @endif
             @foreach ($questions as $question)
                 @php($answer = App\Support\SurveyAnswers::cell($response->data[$question['name']] ?? null, $question))
                 <td @class(['max-w-60 text-[13px] text-pc-text-2', 'font-mono' => in_array($question['kind'], ['rating', 'number'], true), 'font-semibold text-pc-ink' => $question['kind'] === 'rating'])>

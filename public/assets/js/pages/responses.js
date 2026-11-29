@@ -1,8 +1,9 @@
 /**
- * The responses table (app/responses/index): a row opens its response in the side panel (#responsePanel),
+ * The responses table (app/responses/index), and Visualize's map pins (app/responses/visualize): a row or a pin opens
+ * its response in the side panel (#responsePanel),
  * fetched from FormResponsesController@show and drawn read-only in the form from #responsesConfig, every page at once,
  * flat on the panel in the Minimal style (panelless) with the form's palette and the app's light / dark mode. The
- * panel steps to the newer / older response and archives (or restores) it. ?response=<hash> keeps the open one in the URL, so a link or a reload opens it.
+ * panel steps to the newer / older response, flags it and archives (or restores) it; a row's flag menu flags it in place. ?response=<hash> keeps the open one in the URL, so a link or a reload opens it.
  */
 (function () {
   const panelId = "responsePanel";
@@ -85,11 +86,55 @@
       button.classList.toggle("pc-btn-secondary", response.archived);
     }
 
+    showFlag(response);
+
     // the open row stands out in the table
     document.querySelectorAll("tr[data-pc-response]").forEach((row) => {
       row.toggleAttribute("data-pc-current", row.dataset.pcResponse === response.hash);
     });
   }
+
+  const flagMenu = panel.querySelector("[data-response-flag]");
+  const flagged = panel.querySelector("[data-response-flagged]");
+
+  /** The panel's flag: its menu set to the response and wearing its badge, and who set it when over the answers. */
+  function showFlag(response) {
+    if (flagMenu) {
+      flagMenu.querySelectorAll('[name="responses[]"]').forEach((input) => (input.value = response.hash));
+      flagMenu.querySelector("[data-flag-badge]").innerHTML = response.flagBadge || "";
+    }
+    if (flagged) {
+      flagged.textContent = response.flaggedBy ? pc.t("Flagged by :name, :time", { name: response.flaggedBy, time: response.flaggedAgo }) : "";
+      flagged.hidden = !response.flaggedBy;
+    }
+  }
+
+  // a flag menu (a row's or the panel's) flags its response in place: the badge changes wherever it shows
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("form[data-flag-set]");
+    if (!form) return;
+    e.preventDefault();
+    const body = new FormData(form);
+    body.append("inline", "1");
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body,
+        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]')?.content || "" },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || pc.t("An unknown error occurred."));
+      const hash = body.get("responses[]");
+      document.querySelectorAll(`[data-flag-cell="${CSS.escape(hash)}"] [data-flag-badge]`).forEach((badge) => (badge.innerHTML = data.flag?.flagBadge || ""));
+      if (current?.hash === hash) {
+        Object.assign(current, data.flag || {});
+        showFlag(current);
+      }
+      if (data.message) toast.success({ message: data.message });
+    } catch (err) {
+      toast.error({ message: err.message });
+    }
+  });
 
   /** Fetches the response and shows it in the panel. */
   async function open(hash) {
@@ -117,11 +162,14 @@
     }
   }
 
-  // a row opens its response: anywhere on it but its checkbox and other controls
+  // a row opens its response: anywhere on it but its checkbox and other controls; so does any [data-pc-response-open]
+  // (Visualize's map pins and location rows), a link only on a plain click (a new tab still follows its address)
   document.addEventListener("click", (e) => {
     const button = e.target.closest("[data-pc-response-open]");
     const row = e.target.closest("tr[data-pc-response]");
     if (!button && (!row || e.target.closest("input, a, label, .pc-col-select, .pc-dropdown"))) return;
+    if (button?.matches("a") && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+    if (button?.matches("a")) e.preventDefault();
     open((button || row).dataset.pcResponseOpen || row.dataset.pcResponse);
   });
 

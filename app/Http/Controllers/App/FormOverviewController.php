@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Form;
 use App\Models\SubmissionView;
 use App\Support\SubmissionFilters;
-use App\Support\SurveyAnswers;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -38,6 +37,7 @@ class FormOverviewController extends Controller
         $this->tab = in_array($request->query('tab'), $tabs, true) ? $request->query('tab') : 'overview';
         $this->stats = $this->stats($form);
         $this->daily = $this->daily($form);
+        $this->flagStats = $this->flagStats($form);
         $this->views = $this->views($form);
 
         if ($canEdit) {
@@ -54,7 +54,7 @@ class FormOverviewController extends Controller
      */
     private function views(Form $form): Collection
     {
-        $fields = SubmissionFilters::fields(SurveyAnswers::questions($form->content));
+        $fields = SubmissionFilters::fieldsFor($form);
 
         return $form->views()->with('user')->get()->each(function (SubmissionView $view) use ($form, $fields) {
             $filters = SubmissionFilters::normalise($view->filters, $fields);
@@ -79,6 +79,28 @@ class FormOverviewController extends Controller
             'last7' => $form->submissions()->active()->where('created_at', '>=', $now->subDays(7))->count(),
             'prev7' => $form->submissions()->active()->whereBetween('created_at', [$now->subDays(14), $now->subDays(7)])->count(),
             'lastAt' => $latest ? CarbonImmutable::parse($latest) : null,
+        ];
+    }
+
+    /**
+     * With a flag group, how its active responses are flagged: each flag's count (in the group's order), how many are
+     * unflagged and when the oldest of those came in; null without one.
+     *
+     * @return array{items: list<array{key: string, label: string, color: string, count: int}>, unflagged: int, oldestUnflagged: ?CarbonImmutable}|null
+     */
+    private function flagStats(Form $form): ?array
+    {
+        $group = $form->flagGroup;
+        if (! $group) {
+            return null;
+        }
+        $counts = $form->submissions()->active()->whereNotNull('flag')->selectRaw('flag, COUNT(*) as total')->groupBy('flag')->pluck('total', 'flag');
+        $oldest = $form->submissions()->active()->whereNull('flag')->min('created_at');
+
+        return [
+            'items' => array_map(fn (array $flag) => [...$flag, 'count' => (int) ($counts[$flag['key']] ?? 0)], $group->flags),
+            'unflagged' => $form->submissions()->active()->whereNull('flag')->count(),
+            'oldestUnflagged' => $oldest ? CarbonImmutable::parse($oldest) : null,
         ];
     }
 

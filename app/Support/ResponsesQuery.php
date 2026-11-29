@@ -35,7 +35,7 @@ class ResponsesQuery
     public static function from(Request $request, Form $form): self
     {
         $questions = SurveyAnswers::questions($form->content);
-        $fields = SubmissionFilters::fields($questions);
+        $fields = SubmissionFilters::fields($questions, $form->flagGroup);
         $activeView = $request->filled('view') ? $form->views()->where('hash', $request->query('view'))->first() : null;
         $search = $request->query('q');
 

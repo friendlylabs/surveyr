@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Models\FlagGroup;
 use App\Models\Form;
 use App\Models\Space;
 use App\Models\User;
@@ -24,9 +25,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * FormSettingsController
  *
- * A form's settings in three sections (the overview's Settings tab), each saved on its own: General (title, description, and for those who manage the
- * form its spaces and collaborators), Access (when it opens and closes, an access code) and Submission (where
- * respondents go afterwards, a webhook). Editors change them (FormPolicy::update); sharing needs FormPolicy::manage.
+ * A form's settings in four sections (the overview's Settings tab), each saved on its own: General (title, description, and for those who manage the
+ * form its spaces and collaborators), Access (when it opens and closes, an access code), Submission (where
+ * respondents go afterwards, a webhook) and Flags (the flag group its responses are flagged from). Editors change them (FormPolicy::update); sharing needs FormPolicy::manage.
  */
 class FormSettingsController extends Controller
 {
@@ -42,9 +43,10 @@ class FormSettingsController extends Controller
 
     /**
      * What the settings sections need (the overview's Settings tab, app.forms.partials.settings.*): whether the user
-     * manages the form, and the spaces and people it can be shared with.
+     * manages the form, the spaces and people it can be shared with, the flag groups it can use and how many of its
+     * responses are flagged.
      *
-     * @return array{canManage: bool, spaceOptions: array<string, string>, collaboratorOptions: array<string, string>}
+     * @return array{canManage: bool, spaceOptions: array<string, string>, collaboratorOptions: array<string, string>, flagGroupOptions: array<string, string>, flaggedCount: int}
      */
     public function sectionData(Request $request, Form $form): array
     {
@@ -55,6 +57,8 @@ class FormSettingsController extends Controller
             'canManage' => $canManage,
             'spaceOptions' => $canManage ? $this->spaceOptions($request, $form)->pluck('name', 'hash')->all() : [],
             'collaboratorOptions' => $canManage ? $this->members($form)->pluck('name', 'hash')->all() : [],
+            'flagGroupOptions' => FlagGroup::query()->orderBy('name')->pluck('name', 'hash')->all(),
+            'flaggedCount' => $form->submissions()->whereNotNull('flag')->count(),
         ];
     }
 
@@ -165,6 +169,32 @@ class FormSettingsController extends Controller
     }
 
     /**
+     * Flags: the flag group its responses are flagged from, or none. Another group's flags mean nothing here, so a change
+     * of group clears its responses' flags.
+     */
+    public function updateFlags(Request $request, Form $form): JsonResponse
+    {
+        Gate::authorize('update', $form);
+
+        $hash = $request->validate(['flag_group' => ['nullable', 'string']])['flag_group'] ?? null;
+        $group = $hash ? FlagGroup::query()->where('hash', $hash)->first() : null;
+        if ($hash && ! $group) {
+            throw ValidationException::withMessages(['flag_group' => __('Pick one of the workspace\'s flag groups.')]);
+        }
+
+        DB::transaction(function () use ($form, $group) {
+            if ($form->flag_group_id !== $group?->id) {
+                $form->submissions()->whereNotNull('flag')->update(['flag' => null, 'flagged_by' => null, 'flagged_at' => null]);
+            }
+            $form->flagGroup()->associate($group);
+            $form->save();
+        });
+        $this->redirect = url()->previous();
+
+        return $this->jsonSuccess(__('Settings saved'));
+    }
+
+    /**
      * Changes the form's SurveyJS definition and counts it as a revision when it really changed, so a builder left
      * open elsewhere reloads instead of saving over it (FormBuilderController::save).
      *
@@ -231,5 +261,6 @@ class FormSettingsController extends Controller
         Route::post('/{form}/settings/general', [self::class, 'updateGeneral'])->name('forms.settings.general');
         Route::post('/{form}/settings/access', [self::class, 'updateAccess'])->name('forms.settings.access');
         Route::post('/{form}/settings/submission', [self::class, 'updateSubmission'])->name('forms.settings.submission');
+        Route::post('/{form}/settings/flags', [self::class, 'updateFlags'])->name('forms.settings.flags');
     }
 }

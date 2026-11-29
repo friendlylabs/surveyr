@@ -8,6 +8,7 @@
 use App\Http\Controllers\App\ComponentsController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\ExportsController;
+use App\Http\Controllers\App\FlagGroupsController;
 use App\Http\Controllers\App\FormBuilderController;
 use App\Http\Controllers\App\FormOverviewController;
 use App\Http\Controllers\App\FormResponsesController;
@@ -39,6 +40,7 @@ Route::prefix('forms')->group(function () {
     FormOverviewController::routes();
 });
 Route::prefix('spaces')->group(fn () => SpacesController::routes());
+Route::prefix('flags')->group(fn () => FlagGroupsController::routes());
 Route::prefix('profile')->group(fn () => ProfileController::routes());
 Route::prefix('components')->group(fn () => ComponentsController::routes());
 Route::prefix('workspaces')->group(fn () => WorkspacesController::routes());

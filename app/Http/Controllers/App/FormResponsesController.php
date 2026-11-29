@@ -16,11 +16,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -63,6 +65,9 @@ class FormResponsesController extends Controller
         $this->archivedCount = $this->archived ? null : $form->submissions()->archived()->count();
         $this->canArchive = Gate::allows('archiveResponses', $form);
         $this->canPurge = Gate::allows('purgeResponses', $form);
+        // the form's flag group (a Flag column, and flagging for those who may archive)
+        $this->flagGroup = $form->flagGroup;
+        $this->canFlag = $this->flagGroup && $this->canArchive;
         // file questions and signature pads, dynamic panels' too: the attachments export and option show only then
         $this->hasAttachments = AttachmentsExport::questions($form->content) !== [];
 
@@ -104,7 +109,7 @@ class FormResponsesController extends Controller
 
         $export = new ResponsesExport($form, $details, author: $request->user()->name);
 
-        return response()->download($export->write($responses->with('collector')->lazy(500), $about), $export->filename())->deleteFileAfterSend();
+        return response()->download($export->write($responses->with(['collector', 'flagger'])->lazy(500), $about), $export->filename())->deleteFileAfterSend();
     }
 
     /**
@@ -192,6 +197,7 @@ class FormResponsesController extends Controller
                 'collector' => $submission->collector?->name,
                 'ip' => $submission->ip_address,
                 'archived' => $submission->archived_at !== null,
+                ...self::flagState($form, $submission),
                 'data' => $submission->data ?: (object) [],
                 'newer' => (clone $siblings)->where('number', '>', $submission->number)->orderBy('number')->value('hash'),
                 'older' => (clone $siblings)->where('number', '<', $submission->number)->orderByDesc('number')->value('hash'),
@@ -221,6 +227,68 @@ class FormResponsesController extends Controller
         return $this->jsonSuccess($archive
             ? trans_choice(':count response archived|:count responses archived', $count)
             : trans_choice(':count response restored|:count responses restored', $count));
+    }
+
+    /**
+     * Flags the given responses with one of the form's flags, or clears their flag (flag empty), noting who did it and
+     * when: from a row's or the panel's flag menu (one response; it answers with the new badge and stays put) or the
+     * table's bulk pill (it goes back to the list). Those who can edit the form flag its responses.
+     */
+    public function flag(Request $request, Form $form): JsonResponse
+    {
+        Gate::authorize('archiveResponses', $form);
+
+        $data = $request->validate([
+            'responses' => ['required', 'array', 'max:500'],
+            'responses.*' => ['string'],
+            'flag' => ['nullable', 'string', 'max:16'],
+        ]);
+        $group = $form->flagGroup;
+        $flag = filled($data['flag'] ?? null) ? $data['flag'] : null;
+        if (! $group || ($flag !== null && ! $group->flag($flag))) {
+            throw ValidationException::withMessages(['flag' => $group ? __('That flag isn\'t one of this form\'s.') : __('This form has no flag group.')]);
+        }
+
+        $count = $form->submissions()->whereIn('hash', $data['responses'])->update([
+            'flag' => $flag,
+            'flagged_by' => $flag ? $request->user()->id : null,
+            'flagged_at' => $flag ? now() : null,
+        ]);
+
+        if (count($data['responses']) === 1 && $request->boolean('inline')) {
+            $submission = $form->submissions()->with('flagger')->where('hash', $data['responses'][0])->first();
+            $this->flag = $submission ? self::flagState($form, $submission) : null;
+
+            return $this->jsonSuccess($flag ? __('Flagged :label', ['label' => $group->flag($flag)['label']]) : __('Flag cleared'));
+        }
+
+        $this->redirect = $this->withoutPanel(url()->previous());
+
+        return $this->jsonSuccess($flag
+            ? trans_choice(':count response flagged :label|:count responses flagged :label', $count, ['label' => $group->flag($flag)['label']])
+            : trans_choice(':count response unflagged|:count responses unflagged', $count));
+    }
+
+    /**
+     * A response's flag for the page: its key, its badge (<x-flag>) and who set it when; nothing when the form has no
+     * flag group.
+     *
+     * @return array{flag?: ?string, flagBadge?: string, flaggedBy?: ?string, flaggedAgo?: ?string}
+     */
+    public static function flagState(Form $form, Submission $submission): array
+    {
+        $group = $form->flagGroup;
+        if (! $group) {
+            return [];
+        }
+        $flag = $group->flag($submission->flag);
+
+        return [
+            'flag' => $flag ? $submission->flag : null,
+            'flagBadge' => Blade::render('<x-flag :flag="$flag" />', ['flag' => $flag]),
+            'flaggedBy' => $flag ? $submission->flagger?->name : null,
+            'flaggedAgo' => $flag ? $submission->flagged_at?->diffForHumans() : null,
+        ];
     }
 
     /** Deletes every response of the form, archived ones too, for good. */
@@ -299,6 +367,7 @@ class FormResponsesController extends Controller
         Route::scopeBindings()->group(function () {
             Route::get('/{form}/responses', [self::class, 'index'])->name('forms.responses');
             Route::post('/{form}/responses/archive', [self::class, 'archive'])->name('forms.responses.archive');
+            Route::post('/{form}/responses/flag', [self::class, 'flag'])->name('forms.responses.flag');
             Route::post('/{form}/responses/purge', [self::class, 'purge'])->name('forms.responses.purge');
             Route::post('/{form}/responses/export', [self::class, 'export'])->name('forms.responses.export');
             Route::post('/{form}/responses/attachments', [self::class, 'attachments'])->name('forms.responses.attachments');

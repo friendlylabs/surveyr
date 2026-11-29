@@ -7,6 +7,11 @@
 <x-sidebar.item route="forms" icon="pen-field" :label="__('Forms')" />
 <x-sidebar.item route="spaces" icon="folders" :label="__('Spaces')" />
 
+{{-- Utilities: shared tools forms draw on (flag groups, zones' data sheets) --}}
+<div class="pc-nav-section-label">{{ __('Utilities') }}</div>
+<div class="pc-nav-divider"></div>
+<x-sidebar.item route="flags" icon="bookmark" :label="__('Flags')" />
+
 {{-- Administration: admins only --}}
 @can('admin')
     <div class="pc-nav-section-label">{{ __('Administration') }}</div>

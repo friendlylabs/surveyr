@@ -29,6 +29,7 @@ use OpenSpout\Writer\XLSX\Writer;
  * ResponsesExport
  *
  * A form's responses as a styled Excel workbook (OpenSpout, written row by row so a big form doesn't fill memory).
+ * With a flag group, each row carries its flag (and, with details, who set it when) before the answers.
  * The Responses sheet starts at its first row, so it sorts, filters and pivots as is: a brand-coloured heading row with
  * filters, frozen, then one row per response (dates and numbers as real values, rows banded). With details, each row
  * starts with the response's reference (linked to it in the app, and frozen), when it came in, who collected it and
@@ -129,15 +130,30 @@ class ResponsesExport
     {
         $details = $this->details ? [__('Response'), __('Submitted'), __('Collected by'), __('IP address')] : [];
 
-        return [...$details, ...array_column($this->questions, 'title')];
+        return [...$details, ...$this->flagHeadings(), ...array_column($this->questions, 'title')];
+    }
+
+    /**
+     * With a flag group, the flag's columns: its label and, with details, who set it and when.
+     *
+     * @return list<string>
+     */
+    private function flagHeadings(): array
+    {
+        if (! $this->form->flagGroup) {
+            return [];
+        }
+
+        return $this->details ? [__('Flag'), __('Flagged by'), __('Flagged at')] : [__('Flag')];
     }
 
     /** @return list<int> */
     private function widths(): array
     {
         $details = $this->details ? [self::WIDTHS['reference'], self::WIDTHS['submitted'], self::WIDTHS['collector'], self::WIDTHS['ip']] : [];
+        $flags = ! $this->form->flagGroup ? [] : ($this->details ? [self::WIDTHS['collector'], self::WIDTHS['collector'], self::WIDTHS['submitted']] : [self::WIDTHS['collector']]);
 
-        return [...$details, ...array_map(fn (array $question) => self::WIDTHS[$question['kind']] ?? self::WIDTHS['text'], $this->questions)];
+        return [...$details, ...$flags, ...array_map(fn (array $question) => self::WIDTHS[$question['kind']] ?? self::WIDTHS['text'], $this->questions)];
     }
 
     /**
@@ -156,7 +172,31 @@ class ResponsesExport
             new StringCell((string) $response->ip_address, $styles['text']),
         ] : [];
 
-        return [...$details, ...array_map(fn (array $question) => $this->answer($response, $question, $styles, $files[$question['name']] ?? []), $this->questions)];
+        return [...$details, ...$this->flagCells($response, $styles), ...array_map(fn (array $question) => $this->answer($response, $question, $styles, $files[$question['name']] ?? []), $this->questions)];
+    }
+
+    /**
+     * The flag's cells (flagHeadings): its label, and with details who set it and when.
+     *
+     * @return list<Cell>
+     */
+    private function flagCells(Submission $response, array $styles): array
+    {
+        $group = $this->form->flagGroup;
+        if (! $group) {
+            return [];
+        }
+        $flag = $group->flag($response->flag);
+        $label = new StringCell($flag['label'] ?? '', $styles['text']);
+        if (! $this->details) {
+            return [$label];
+        }
+
+        return [
+            $label,
+            new StringCell($flag ? ($response->flagger?->name ?? '') : '', $styles['text']),
+            $flag && $response->flagged_at ? new DateTimeCell(DateTimeImmutable::createFromInterface($response->flagged_at), $styles['date']) : new StringCell('', $styles['text']),
+        ];
     }
 
     /**
