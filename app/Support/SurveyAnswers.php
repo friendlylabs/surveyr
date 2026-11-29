@@ -44,6 +44,10 @@ class SurveyAnswers
             return $value ? __('Yes') : __('No');
         }
 
+        if (is_array($value) && ($question['type'] ?? null) === 'geolocation') {
+            return self::location($value);
+        }
+
         if (is_array($value)) {
             // a file upload: [{name, type, content}, ...]
             if (array_is_list($value) && isset($value[0]['name']) && is_array($value[0])) {
@@ -116,12 +120,79 @@ class SurveyAnswers
         }
     }
 
-    /** How the question's answers read in a table: rating, number, file (uploads and signatures) or text. */
+    /**
+     * A Geo Location answer (GeoJSON geometries) as text: a point's latitude, longitude and GPS accuracy; a circle's
+     * centre and radius; a line's or shape's points with its length or area when they were measured.
+     *
+     * @param  array<string, mixed>  $geometry
+     */
+    private static function location(array $geometry): string
+    {
+        if (($geometry['type'] ?? null) === 'GeometryCollection') {
+            return implode('; ', array_filter(array_map(
+                fn ($item) => is_array($item) ? self::location($item) : '',
+                is_array($geometry['geometries'] ?? null) ? $geometry['geometries'] : [],
+            )));
+        }
+
+        $properties = is_array($geometry['properties'] ?? null) ? $geometry['properties'] : [];
+        $coordinates = $geometry['coordinates'] ?? null;
+        $point = fn ($pair) => is_array($pair) && is_numeric($pair[0] ?? null) && is_numeric($pair[1] ?? null)
+            ? number_format((float) $pair[1], 6, '.', '').', '.number_format((float) $pair[0], 6, '.', '')
+            : null;
+        $metres = fn ($value) => is_numeric($value) ? (float) $value : null;
+
+        switch ($geometry['type'] ?? null) {
+            case 'Point':
+                $at = $point($coordinates);
+                if ($at === null) {
+                    return '';
+                }
+                if (in_array($properties['shapeType'] ?? null, ['circle', 'circlemarker'], true) && $metres($properties['radius'] ?? null) !== null) {
+                    return __('Circle at :point, radius :radius', ['point' => $at, 'radius' => self::metres($metres($properties['radius']))]);
+                }
+                $accuracy = $metres($properties['accuracy'] ?? null);
+
+                return $accuracy === null ? $at : __(':point (±:accuracy m)', ['point' => $at, 'accuracy' => round($accuracy)]);
+            case 'LineString':
+                $count = is_array($coordinates) ? count($coordinates) : 0;
+                $length = $metres($properties['length'] ?? null);
+
+                return trans_choice('Line of :count point|Line of :count points', $count).($length === null ? '' : ', '.self::metres($length));
+            case 'Polygon':
+                $ring = is_array($coordinates[0] ?? null) ? $coordinates[0] : [];
+                $count = max(0, count($ring) - 1);
+                $area = $metres($properties['area'] ?? null);
+                $label = ($properties['shapeType'] ?? null) === 'rectangle' ? __('Rectangle') : trans_choice('Area of :count point|Area of :count points', $count);
+
+                return $label.($area === null ? '' : ', '.self::squareMetres($area));
+            default:
+                return '';
+        }
+    }
+
+    /** Metres for people: 850 m, 1.24 km. */
+    public static function metres(float $metres): string
+    {
+        return $metres < 1000 ? round($metres).' m' : number_format($metres / 1000, 2, '.', '').' km';
+    }
+
+    /** Square metres for people: 420 m², 2.35 ha, 12.40 km². */
+    public static function squareMetres(float $squareMetres): string
+    {
+        return match (true) {
+            $squareMetres < 10_000 => round($squareMetres).' m²',
+            $squareMetres < 1_000_000 => number_format($squareMetres / 10_000, 2, '.', '').' ha',
+            default => number_format($squareMetres / 1_000_000, 2, '.', '').' km²',
+        };
+    }
+
+    /** How the question's answers read in a table: rating, number, file (uploads, signatures, recordings) or text. */
     private static function kind(array $element): string
     {
         return match (true) {
             ($element['type'] ?? '') === 'rating' => 'rating',
-            in_array($element['type'] ?? '', ['file', 'signaturepad'], true) => 'file',
+            in_array($element['type'] ?? '', ['file', 'signaturepad', 'microphone'], true) => 'file',
             ($element['type'] ?? '') === 'text' && in_array($element['inputType'] ?? '', ['number', 'range'], true) => 'number',
             default => 'text',
         };

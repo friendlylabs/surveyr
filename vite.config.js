@@ -13,6 +13,8 @@ export default defineConfig({
                 'resources/js/charts.js',
                 // Visualize, with its engine (libs/surveyr_analytics) and charts.js
                 'resources/js/visualize.js',
+                // Admin settings' Maps section: the live map preview (Leaflet)
+                'resources/js/admin/map-preview.js',
                 // SurveyJS bundles, one per page type (<x-surveyjs entry="...">)
                 'resources/js/surveyjs/form.js',
                 'resources/js/surveyjs/creator.js',

@@ -29,6 +29,7 @@ class Question
         'text' => ['list'],
         'file' => ['files'],
         'signature' => ['stats'],
+        'location' => ['map', 'density', 'table'],
         'unsupported' => ['stats'],
     ];
 
@@ -198,8 +199,9 @@ class Question
             'rating' => array_map('strval', array_keys($this->ratingSteps())) === array_map('strval', range(0, 10)) ? 'nps' : 'rating',
             'ranking' => 'ranking',
             'matrix' => 'matrix',
-            'file' => 'file',
+            'file', 'microphone' => 'file',
             'signaturepad' => 'signature',
+            'geolocation' => 'location',
             'expression' => 'number',
             'text' => in_array($this->element['inputType'] ?? '', ['number', 'range'], true) ? 'number' : 'text',
             'comment' => 'text',

@@ -96,6 +96,24 @@ class ResponsesExportTest extends TestCase
         $this->assertStringContainsString(e(route('forms.responses.show', [$this->form, $response])), $sheet);
     }
 
+    public function test_locations_read_as_coordinates_and_measured_shapes(): void
+    {
+        $content = $this->form->content;
+        $content['pages'][0]['elements'][] = ['type' => 'geolocation', 'name' => 'site', 'title' => 'Site'];
+        $this->form->update(['content' => $content]);
+        Submission::factory()->to($this->form)->create(['data' => ['site' => ['type' => 'Point', 'coordinates' => [39.2083, -6.7924], 'properties' => ['accuracy' => 8.4]]]]);
+        Submission::factory()->to($this->form)->create(['data' => ['site' => ['type' => 'GeometryCollection', 'geometries' => [
+            ['type' => 'LineString', 'coordinates' => [[39.2, -6.79], [39.21, -6.8]], 'properties' => ['length' => 1540]],
+            ['type' => 'Polygon', 'coordinates' => [[[39.2, -6.79], [39.21, -6.79], [39.21, -6.8], [39.2, -6.79]]], 'properties' => ['shapeType' => 'polygon', 'area' => 23500]],
+            ['type' => 'Point', 'coordinates' => [39.2, -6.79], 'properties' => ['radius' => 25, 'shapeType' => 'circle']],
+        ]]]]);
+
+        $sheet = $this->sheet($this->actingAs($this->owner)->post(route('forms.responses.export', $this->form))->assertOk());
+
+        $this->assertStringContainsString('-6.792400, 39.208300 (±8 m)', $sheet);
+        $this->assertStringContainsString('Line of 2 points, 1.54 km; Area of 3 points, 2.35 ha; Circle at -6.790000, 39.200000, radius 25 m', $sheet);
+    }
+
     public function test_the_export_follows_the_search_and_the_archived_view(): void
     {
         Submission::factory()->to($this->form)->create(['data' => ['village' => 'Kongwa']]);

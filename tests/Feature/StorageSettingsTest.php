@@ -43,6 +43,18 @@ class StorageSettingsTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.settings'))->assertOk()->assertSee(__('Storage'))->assertSee(__('Cloudflare R2'));
     }
 
+    public function test_the_settings_open_on_the_group_asked_for(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get(route('admin.settings'))->assertViewHas('group', 'storage')
+            ->assertSee('data-pc-tab-panel="storage" data-pc-open="true"', false)
+            ->assertSee('data-pc-tab-panel="maps" data-pc-open="false"', false);
+        $this->get(route('admin.settings', ['group' => 'maps']))->assertViewHas('group', 'maps')
+            ->assertSee('data-pc-tab-panel="maps" data-pc-open="true"', false);
+        $this->get(route('admin.settings', ['group' => 'nope']))->assertViewHas('group', 'storage');
+    }
+
     public function test_a_storage_that_works_is_saved_and_new_uploads_go_there(): void
     {
         $this->actingAs($this->admin)->postJson(route('admin.settings.storage'), $this->s3())->assertOk()->assertJsonPath('success', true);

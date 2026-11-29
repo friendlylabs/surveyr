@@ -1,0 +1,273 @@
+/*
+ * The Microphone question (microphone.js), drawn with the form theme's own variables (theme.js sets them), so it
+ * follows the style, palette, mode and font like SurveyJS's own fields: the bar has a text field's background and
+ * inset border, the labelled button is the theme's primary button, the rest are quiet icon buttons.
+ */
+.surveyr-mic {
+  --surveyr-mic-unit: var(--sjs-base-unit, 8px);
+  --surveyr-mic-radius: var(--sjs-corner-radius, 4px);
+  --surveyr-mic-primary: var(--sjs-primary-backcolor, #19b394);
+  --surveyr-mic-on-primary: var(--sjs-primary-forecolor, #fff);
+  --surveyr-mic-text: var(--sjs-general-forecolor, rgba(0, 0, 0, 0.91));
+  --surveyr-mic-muted: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+  --surveyr-mic-danger: var(--sjs-special-red, #e60a3e);
+  font-family: var(--sjs-font-family, inherit);
+  color: var(--surveyr-mic-text);
+}
+
+.surveyr-mic__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--surveyr-mic-unit);
+  min-height: calc(6 * var(--surveyr-mic-unit));
+  padding: var(--surveyr-mic-unit);
+  border-radius: var(--surveyr-mic-radius);
+  background: var(--sjs-editor-background, var(--sjs-general-backcolor-dim-light, #f9f9f9));
+  box-shadow: var(--sjs-shadow-inner, inset 0 1px 2px 0 rgba(0, 0, 0, 0.15));
+  box-sizing: border-box;
+}
+
+.surveyr-mic__bar--empty {
+  padding-inline: calc(2 * var(--surveyr-mic-unit));
+  color: var(--surveyr-mic-muted);
+}
+
+.surveyr-mic__icon {
+  width: calc(3 * var(--surveyr-mic-unit));
+  height: calc(3 * var(--surveyr-mic-unit));
+  flex: none;
+}
+
+/* the one labelled button: the theme's primary */
+.surveyr-mic__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--surveyr-mic-unit);
+  height: calc(5 * var(--surveyr-mic-unit));
+  padding: 0 calc(2 * var(--surveyr-mic-unit));
+  border: 0;
+  border-radius: var(--surveyr-mic-radius);
+  background: var(--surveyr-mic-primary);
+  color: var(--surveyr-mic-on-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.surveyr-mic__button .surveyr-mic__icon {
+  width: calc(2.5 * var(--surveyr-mic-unit));
+  height: calc(2.5 * var(--surveyr-mic-unit));
+}
+.surveyr-mic__button[data-danger] {
+  background: var(--surveyr-mic-danger);
+  color: #fff;
+}
+.surveyr-mic__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.surveyr-mic__icon-button,
+.surveyr-mic__text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(5 * var(--surveyr-mic-unit));
+  border: 0;
+  border-radius: var(--surveyr-mic-radius);
+  background: transparent;
+  color: var(--surveyr-mic-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.surveyr-mic__icon-button {
+  width: calc(5 * var(--surveyr-mic-unit));
+  flex: none;
+}
+.surveyr-mic__text-button {
+  padding: 0 calc(1.5 * var(--surveyr-mic-unit));
+  font-weight: 600;
+  color: var(--surveyr-mic-text);
+}
+.surveyr-mic__icon-button:hover:not(:disabled),
+.surveyr-mic__text-button:hover {
+  background: var(--sjs-primary-backcolor-light, rgba(25, 179, 148, 0.1));
+  color: var(--surveyr-mic-primary);
+}
+.surveyr-mic__icon-button[data-action="play"] {
+  color: var(--surveyr-mic-primary);
+}
+.surveyr-mic__icon-button[data-action="remove"]:hover,
+.surveyr-mic__icon-button[data-action="discard"]:hover {
+  background: var(--sjs-special-red-light, rgba(230, 10, 62, 0.1));
+  color: var(--surveyr-mic-danger);
+}
+.surveyr-mic__icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.surveyr-mic :is(button, input):focus-visible {
+  outline: 2px solid var(--surveyr-mic-primary);
+  outline-offset: 2px;
+}
+
+.surveyr-mic__hint,
+.surveyr-mic__time {
+  font-size: calc(1.75 * var(--surveyr-mic-unit));
+  color: var(--surveyr-mic-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.surveyr-mic__time {
+  color: var(--surveyr-mic-text);
+}
+
+/* recording: a pulsing dot, the timer and the input level */
+.surveyr-mic__live {
+  width: var(--surveyr-mic-unit);
+  height: var(--surveyr-mic-unit);
+  margin-inline-start: calc(0.5 * var(--surveyr-mic-unit));
+  border-radius: 50%;
+  background: var(--surveyr-mic-danger);
+  animation: surveyr-mic-pulse 1.2s ease-in-out infinite;
+}
+.surveyr-mic__level {
+  flex: 1 1 calc(10 * var(--surveyr-mic-unit));
+  max-width: calc(30 * var(--surveyr-mic-unit));
+  height: calc(0.5 * var(--surveyr-mic-unit));
+  border-radius: var(--surveyr-mic-unit);
+  background: var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+  overflow: hidden;
+}
+.surveyr-mic__level > span {
+  display: block;
+  height: 100%;
+  background: var(--surveyr-mic-primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 80ms linear;
+}
+[dir="rtl"] .surveyr-mic__level > span {
+  transform-origin: right;
+}
+
+/* the player */
+.surveyr-mic__bar--player {
+  flex-wrap: nowrap;
+  gap: calc(0.5 * var(--surveyr-mic-unit));
+}
+/* the seek bar: a thin track filled up to the playing position (--surveyr-mic-progress, set by the player) */
+.surveyr-mic__seek {
+  --surveyr-mic-track: var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+  flex: 1 1 auto;
+  min-width: calc(6 * var(--surveyr-mic-unit));
+  height: calc(2 * var(--surveyr-mic-unit));
+  margin: 0 var(--surveyr-mic-unit);
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+.surveyr-mic__seek::-webkit-slider-runnable-track {
+  height: calc(0.5 * var(--surveyr-mic-unit));
+  border-radius: var(--surveyr-mic-unit);
+  background: linear-gradient(to right, var(--surveyr-mic-primary) var(--surveyr-mic-progress, 0%), var(--surveyr-mic-track) var(--surveyr-mic-progress, 0%));
+}
+.surveyr-mic__seek::-moz-range-track {
+  height: calc(0.5 * var(--surveyr-mic-unit));
+  border-radius: var(--surveyr-mic-unit);
+  background: linear-gradient(to right, var(--surveyr-mic-primary) var(--surveyr-mic-progress, 0%), var(--surveyr-mic-track) var(--surveyr-mic-progress, 0%));
+}
+.surveyr-mic__seek::-webkit-slider-thumb {
+  width: calc(1.75 * var(--surveyr-mic-unit));
+  height: calc(1.75 * var(--surveyr-mic-unit));
+  margin-top: calc(-0.625 * var(--surveyr-mic-unit));
+  border: 0;
+  border-radius: 50%;
+  background: var(--surveyr-mic-primary);
+  appearance: none;
+}
+.surveyr-mic__seek::-moz-range-thumb {
+  width: calc(1.75 * var(--surveyr-mic-unit));
+  height: calc(1.75 * var(--surveyr-mic-unit));
+  border: 0;
+  border-radius: 50%;
+  background: var(--surveyr-mic-primary);
+}
+[dir="rtl"] .surveyr-mic__seek::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, var(--surveyr-mic-primary) var(--surveyr-mic-progress, 0%), var(--surveyr-mic-track) var(--surveyr-mic-progress, 0%));
+}
+.surveyr-mic__seek:disabled {
+  cursor: default;
+}
+.surveyr-mic__seek:disabled::-webkit-slider-thumb {
+  background: var(--surveyr-mic-track);
+}
+.surveyr-mic__seek:disabled::-moz-range-thumb {
+  background: var(--surveyr-mic-track);
+}
+.surveyr-mic__bar--player .surveyr-mic__time {
+  margin-inline-end: var(--surveyr-mic-unit);
+}
+
+/* asking before replacing or removing a take */
+.surveyr-mic__bar--confirm {
+  justify-content: space-between;
+  padding-inline-start: calc(2 * var(--surveyr-mic-unit));
+}
+.surveyr-mic__prompt {
+  font-size: calc(1.75 * var(--surveyr-mic-unit));
+}
+.surveyr-mic__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--surveyr-mic-unit);
+  margin-inline-start: auto;
+}
+
+.surveyr-mic__spinner {
+  width: calc(2.5 * var(--surveyr-mic-unit));
+  height: calc(2.5 * var(--surveyr-mic-unit));
+  margin-inline-start: var(--surveyr-mic-unit);
+  border: 2px solid var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+  border-top-color: var(--surveyr-mic-primary);
+  border-radius: 50%;
+  animation: surveyr-mic-spin 0.8s linear infinite;
+}
+
+.surveyr-mic__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--surveyr-mic-unit);
+  margin: var(--surveyr-mic-unit) 0 0;
+  font-size: calc(1.75 * var(--surveyr-mic-unit));
+  color: var(--surveyr-mic-danger);
+}
+.surveyr-mic__error .surveyr-mic__icon {
+  width: calc(2.25 * var(--surveyr-mic-unit));
+  height: calc(2.25 * var(--surveyr-mic-unit));
+}
+
+.surveyr-mic__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes surveyr-mic-pulse {
+  50% { opacity: 0.25; }
+}
+@keyframes surveyr-mic-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surveyr-mic__live,
+  .surveyr-mic__spinner {
+    animation: none;
+  }
+  .surveyr-mic__level > span {
+    transition: none;
+  }
+}

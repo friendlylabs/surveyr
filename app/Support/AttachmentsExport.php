@@ -25,7 +25,7 @@ use Throwable;
 class AttachmentsExport
 {
     /** Question types whose answers are files. */
-    const TYPES = ['file', 'signaturepad'];
+    const TYPES = ['file', 'signaturepad', 'microphone'];
 
     /** The most files, and bytes, one export holds. */
     const MAX_FILES = 2000;
@@ -35,7 +35,7 @@ class AttachmentsExport
     /** File extensions by type, for files that come without a name (signatures). */
     const EXTENSIONS = [
         'image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp', 'image/svg+xml' => 'svg',
-        'application/pdf' => 'pdf', 'audio/webm' => 'webm', 'audio/mpeg' => 'mp3', 'audio/wav' => 'wav', 'video/mp4' => 'mp4',
+        'application/pdf' => 'pdf', 'audio/webm' => 'webm', 'video/webm' => 'webm', 'audio/mpeg' => 'mp3', 'audio/wav' => 'wav', 'audio/ogg' => 'ogg', 'audio/mp4' => 'm4a', 'video/mp4' => 'mp4',
         'text/plain' => 'txt', 'text/csv' => 'csv',
     ];
 

@@ -1,7 +1,21 @@
 /**
- * Admin settings (admin/settings): the storage form shows only the chosen storage's line and fields (those of the
- * others are disabled, so they aren't sent), and Test connection posts the form to the test route instead of saving it.
+ * Admin settings (admin/settings): the search hides the groups it doesn't match; the storage form shows only the chosen
+ * storage's line and fields (those of the others are disabled, so they aren't sent), and Test connection posts the form
+ * to the test route instead of saving it.
  */
+(function () {
+  const search = document.querySelector("[data-settings-search]");
+  search?.addEventListener("input", () => {
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    pc.qsa("[data-settings-item]").forEach((item) => {
+      item.hidden = !words.every((word) => item.dataset.settingsItem.includes(word));
+      shown += item.hidden ? 0 : 1;
+    });
+    document.querySelector("[data-settings-none]").hidden = shown > 0;
+  });
+})();
+
 (function () {
   const form = document.querySelector("[data-storage-form]");
   if (!form) return;

@@ -3,21 +3,45 @@
  *   const creator = new surveyjs.SurveyCreator({ showLogicTab: true });
  *   surveyjs.renderSurveyCreator(creator, document.getElementById("creator"));
  *   creator.applyCreatorTheme(surveyjs.creatorThemes.DefaultDark);
+ * The toolbox has the Microphone (microphone.js) and Geo Location (geolocation/) questions.
+ * A page's own dialog in the Creator's look: settings.showDialog() with a survey dressed by propertyGridCss.
  */
 import "./license.js";
-import { Model } from "survey-core";
+import { Model, settings, addIconsToThemeSet } from "survey-core";
+import { microphoneIcon } from "./microphone.js";
+import { geolocationIcon } from "./geolocation/index.js";
 import { SurveyCreator, renderSurveyCreator } from "survey-creator-js";
+import { QuestionToolbox, editorLocalization, propertyGridCss, setSurveyJSONForPropertyGrid } from "survey-creator-core";
+import { t } from "./translate.js";
 import { DefaultLight, DefaultDark } from "survey-creator-core/themes";
 import { buildTheme, normalise, themeOptions } from "./theme.js";
 import { addThemeCategory } from "./theme-category.js";
 import "survey-core/survey-core.css";
 import "survey-creator-core/survey-creator-core.css";
 
+// the custom questions' toolbox icons, in both of the Creator's icon sets
+addIconsToThemeSet("v1", { microphone: microphoneIcon, geolocation: geolocationIcon });
+addIconsToThemeSet("v2", { microphone: microphoneIcon, geolocation: geolocationIcon });
+
+// Geo Location's capture mode is its subtype, as a text question's input type is: the Creator gives it sub-items in the
+// toolbox and a second dropdown on the question's bar. The Creator only knows text and rating, so it's told here.
+const subtypeProperty = QuestionToolbox.getSubTypePropertyName;
+QuestionToolbox.getSubTypePropertyName = (type) => (type === "geolocation" ? "mode" : subtypeProperty(type));
+editorLocalization.getLocale("").pv.mode = {
+  location: t("Location"),
+  path: t("Path"),
+  shape: t("Shape"),
+  multigeometry: t("Multiple shapes"),
+};
+
 window.surveyjs = Object.assign(window.surveyjs || {}, {
   Model,
   SurveyCreator,
   renderSurveyCreator,
   creatorThemes: { DefaultLight, DefaultDark },
+  settings,
+  propertyGridCss,
+  setSurveyJSONForPropertyGrid,
   buildTheme,
   normaliseTheme: normalise,
   addThemeCategory,

@@ -19,13 +19,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Uploaded files through short-lived signed URLs only: nothing uploaded is public. The app checks who may see a file
  * (FormResponsesController@file, or the uploader's own preview) and hands out a link to here that works for a few
  * minutes. A file kept in S3 or R2 is passed on to that storage's own signed link (a few minutes too); one kept here
- * is sent by the app. Images and PDFs open in the browser; anything else downloads, and nothing served runs scripts
+ * is sent by the app. Images, PDFs and recordings open in the browser; anything else downloads, and nothing served runs scripts
  * (sandboxed, never sniffed).
  */
 class FilesController extends Controller
 {
-    /** Types shown in the browser; the rest download. */
-    const INLINE = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'];
+    /** Types shown (or played) in the browser; the rest download. Recordings play in the Microphone question's player. */
+    const INLINE = [
+        'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf',
+        'audio/webm', 'video/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav',
+    ];
 
     /** How long a storage's own signed link works, in minutes. */
     const STORAGE_LINK_MINUTES = 5;

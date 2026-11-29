@@ -128,6 +128,21 @@ class AttachmentsExportTest extends TestCase
         $this->assertStringContainsString($gone->reference().',missing', $entries['manifest.csv']);
     }
 
+    public function test_recordings_are_zipped_like_files(): void
+    {
+        $form = $this->formWith([['type' => 'microphone', 'name' => 'story']]);
+        $submission = Submission::factory()->to($form)->create();
+        $kept = Upload::factory()->sentWith($submission)->stored('WEBM1')->create(['name' => 'story.webm', 'type' => 'audio/webm']);
+        $submission->update(['data' => ['story' => [['name' => 'story.webm', 'type' => 'audio/webm', 'content' => $kept->reference(), 'duration' => 4.2]]]]);
+        // a legacy recording kept in the answer as a data URL
+        Submission::factory()->to($form)->create(['data' => ['story' => $this->dataUrl('audio/webm', 'WEBM2')]]);
+
+        $entries = $this->exported($form);
+
+        $this->assertSame('WEBM1', $entries['RSP-1/story/story.webm']);
+        $this->assertSame('WEBM2', $entries['RSP-2/story/story.webm']);
+    }
+
     public function test_files_in_a_dynamic_panel_get_a_folder_per_entry(): void
     {
         $form = $this->formWith([['type' => 'paneldynamic', 'name' => 'household', 'templateElements' => [['type' => 'file', 'name' => 'photo']]]]);

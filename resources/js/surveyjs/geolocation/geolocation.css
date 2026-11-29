@@ -1,0 +1,343 @@
+/*
+ * The Geo Location question (index.js, map.js), drawn with the form theme's variables (theme.js) so it follows the
+ * style, palette, mode and font: the map sits in a field-like frame, its tools are a column of quiet buttons over the
+ * map, the bar at the bottom of the map holds hints and the one labelled action, and Leaflet's own zoom buttons and
+ * attribution are restyled to match.
+ */
+.surveyr-geo {
+  --surveyr-geo-unit: var(--sjs-base-unit, 8px);
+  --surveyr-geo-radius: var(--sjs-corner-radius, 4px);
+  --surveyr-geo-primary: var(--sjs-primary-backcolor, #19b394);
+  --surveyr-geo-on-primary: var(--sjs-primary-forecolor, #fff);
+  --surveyr-geo-text: var(--sjs-general-forecolor, rgba(0, 0, 0, 0.91));
+  --surveyr-geo-muted: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+  --surveyr-geo-surface: var(--sjs-general-backcolor, #fff);
+  --surveyr-geo-field: var(--sjs-editor-background, var(--sjs-general-backcolor-dim-light, #f9f9f9));
+  --surveyr-geo-border: var(--sjs-border-default, rgba(0, 0, 0, 0.16));
+  --surveyr-geo-danger: var(--sjs-special-red, #e60a3e);
+  font-family: var(--sjs-font-family, inherit);
+  color: var(--surveyr-geo-text);
+}
+.surveyr-geo--loading {
+  min-height: calc(20 * var(--surveyr-geo-unit));
+  border-radius: var(--surveyr-geo-radius);
+  background: var(--surveyr-geo-field);
+  box-shadow: var(--sjs-shadow-inner, inset 0 1px 2px 0 rgba(0, 0, 0, 0.15));
+}
+
+.surveyr-geo__frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--surveyr-geo-radius);
+  box-shadow: var(--sjs-shadow-inner, inset 0 1px 2px 0 rgba(0, 0, 0, 0.15)), 0 0 0 1px var(--surveyr-geo-border);
+  isolation: isolate;
+}
+.surveyr-geo__map {
+  width: 100%;
+  background: var(--surveyr-geo-field);
+  font-family: inherit;
+  z-index: 0;
+}
+.surveyr-geo__map:focus-visible {
+  outline: 2px solid var(--surveyr-geo-primary);
+  outline-offset: -2px;
+}
+.surveyr-geo__map--drawing,
+.surveyr-geo__map--drawing .leaflet-interactive {
+  cursor: crosshair;
+}
+
+.surveyr-geo__icon {
+  width: calc(2.5 * var(--surveyr-geo-unit));
+  height: calc(2.5 * var(--surveyr-geo-unit));
+  flex: none;
+}
+
+/* the tools: a column of buttons over the map's top left */
+.surveyr-geo__tools {
+  position: absolute;
+  top: var(--surveyr-geo-unit);
+  inset-inline-start: var(--surveyr-geo-unit);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--surveyr-geo-radius);
+  background: var(--surveyr-geo-surface);
+  box-shadow: var(--sjs-shadow-small, 0 1px 2px 0 rgba(0, 0, 0, 0.15)), 0 0 0 1px var(--surveyr-geo-border);
+}
+.surveyr-geo__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(5 * var(--surveyr-geo-unit));
+  height: calc(5 * var(--surveyr-geo-unit));
+  border: 0;
+  background: transparent;
+  color: var(--surveyr-geo-text);
+  cursor: pointer;
+}
+.surveyr-geo__tool + .surveyr-geo__tool {
+  border-top: 1px solid var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+}
+.surveyr-geo__tool:hover:not(:disabled) {
+  background: var(--sjs-primary-backcolor-light, rgba(25, 179, 148, 0.1));
+  color: var(--surveyr-geo-primary);
+}
+.surveyr-geo__tool[aria-pressed="true"] {
+  background: var(--surveyr-geo-primary);
+  color: var(--surveyr-geo-on-primary);
+}
+.surveyr-geo__tool[data-action="clear"]:hover {
+  background: var(--sjs-special-red-light, rgba(230, 10, 62, 0.1));
+  color: var(--surveyr-geo-danger);
+}
+.surveyr-geo__tool:disabled {
+  color: var(--surveyr-geo-muted);
+  cursor: default;
+}
+
+/* the bar at the bottom of the map: hints, measurements and actions */
+.surveyr-geo__chip {
+  position: absolute;
+  /* clear of the tools' column */
+  inset-inline: calc(7 * var(--surveyr-geo-unit)) var(--surveyr-geo-unit);
+  bottom: calc(3.5 * var(--surveyr-geo-unit));
+  z-index: 500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--surveyr-geo-unit);
+  max-width: calc(64 * var(--surveyr-geo-unit));
+  margin-inline: auto;
+  padding: var(--surveyr-geo-unit) var(--surveyr-geo-unit) var(--surveyr-geo-unit) calc(2 * var(--surveyr-geo-unit));
+  border-radius: var(--surveyr-geo-radius);
+  background: var(--surveyr-geo-surface);
+  box-shadow: var(--sjs-shadow-medium, 0 2px 6px 0 rgba(0, 0, 0, 0.1)), 0 0 0 1px var(--surveyr-geo-border);
+  font-size: calc(1.75 * var(--surveyr-geo-unit));
+}
+.surveyr-geo__chip[hidden] {
+  display: none;
+}
+.surveyr-geo__chip-text strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.surveyr-geo__chip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.5 * var(--surveyr-geo-unit));
+  margin-inline-start: auto;
+}
+
+/* the one labelled action, the theme's primary; the rest are text buttons */
+.surveyr-geo__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--surveyr-geo-unit);
+  height: calc(4.5 * var(--surveyr-geo-unit));
+  padding: 0 calc(2 * var(--surveyr-geo-unit));
+  border: 0;
+  border-radius: var(--surveyr-geo-radius);
+  background: var(--surveyr-geo-primary);
+  color: var(--surveyr-geo-on-primary);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.surveyr-geo__button[data-danger] {
+  background: var(--surveyr-geo-danger);
+  color: #fff;
+}
+.surveyr-geo__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.surveyr-geo__text-button {
+  height: calc(4.5 * var(--surveyr-geo-unit));
+  padding: 0 calc(1.5 * var(--surveyr-geo-unit));
+  border: 0;
+  border-radius: var(--surveyr-geo-radius);
+  background: transparent;
+  color: var(--surveyr-geo-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.surveyr-geo__text-button:hover {
+  background: var(--sjs-primary-backcolor-light, rgba(25, 179, 148, 0.1));
+  color: var(--surveyr-geo-primary);
+}
+.surveyr-geo :is(button, input, a):focus-visible {
+  outline: 2px solid var(--surveyr-geo-primary);
+  outline-offset: 2px;
+}
+
+/* search and typed coordinates, under the map */
+.surveyr-geo__panel {
+  margin-top: var(--surveyr-geo-unit);
+}
+.surveyr-geo__form {
+  display: flex;
+  gap: var(--surveyr-geo-unit);
+}
+.surveyr-geo__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: calc(5 * var(--surveyr-geo-unit));
+  padding: 0 calc(2 * var(--surveyr-geo-unit));
+  border: 0;
+  border-radius: var(--surveyr-geo-radius);
+  background: var(--surveyr-geo-field);
+  box-shadow: var(--sjs-shadow-inner, inset 0 1px 2px 0 rgba(0, 0, 0, 0.15));
+  color: var(--surveyr-geo-text);
+  font: inherit;
+}
+.surveyr-geo__input:focus {
+  outline: 2px solid var(--surveyr-geo-primary);
+  outline-offset: -2px;
+}
+.surveyr-geo__button[type="submit"] {
+  height: calc(5 * var(--surveyr-geo-unit));
+}
+.surveyr-geo__results {
+  margin: var(--surveyr-geo-unit) 0 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--surveyr-geo-radius);
+  box-shadow: 0 0 0 1px var(--surveyr-geo-border);
+  overflow: hidden;
+}
+.surveyr-geo__results li + li {
+  border-top: 1px solid var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+}
+.surveyr-geo__result {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--surveyr-geo-unit);
+  width: 100%;
+  padding: var(--surveyr-geo-unit) calc(1.5 * var(--surveyr-geo-unit));
+  border: 0;
+  background: var(--surveyr-geo-surface);
+  color: var(--surveyr-geo-text);
+  font: inherit;
+  font-size: calc(1.75 * var(--surveyr-geo-unit));
+  text-align: start;
+  cursor: pointer;
+}
+.surveyr-geo__result .surveyr-geo__icon {
+  color: var(--surveyr-geo-primary);
+}
+.surveyr-geo__result:hover {
+  background: var(--sjs-primary-backcolor-light, rgba(25, 179, 148, 0.1));
+}
+.surveyr-geo__hint {
+  margin: var(--surveyr-geo-unit) 0 0;
+  font-size: calc(1.5 * var(--surveyr-geo-unit));
+  color: var(--surveyr-geo-muted);
+}
+.surveyr-geo__hint--error {
+  color: var(--surveyr-geo-danger);
+}
+
+/* what's on the map, and errors */
+.surveyr-geo__status {
+  margin-top: var(--surveyr-geo-unit);
+  font-size: calc(1.75 * var(--surveyr-geo-unit));
+}
+.surveyr-geo__summary {
+  color: var(--surveyr-geo-muted);
+  font-variant-numeric: tabular-nums;
+}
+.surveyr-geo__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--surveyr-geo-unit);
+  margin: calc(0.5 * var(--surveyr-geo-unit)) 0 0;
+  color: var(--surveyr-geo-danger);
+}
+.surveyr-geo__error .surveyr-geo__icon {
+  width: calc(2.25 * var(--surveyr-geo-unit));
+  height: calc(2.25 * var(--surveyr-geo-unit));
+}
+
+/* markers: the pin and the drag handles in the theme's colour, the live GPS dot pulsing */
+.surveyr-geo__pin {
+  color: var(--surveyr-geo-primary);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+.surveyr-geo__pin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.surveyr-geo__handle {
+  border: 2px solid var(--surveyr-geo-primary);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  cursor: grab;
+}
+.surveyr-geo .surveyr-geo__fix {
+  animation: surveyr-geo-pulse 1.4s ease-in-out infinite;
+}
+@keyframes surveyr-geo-pulse {
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surveyr-geo .surveyr-geo__fix {
+    animation: none;
+  }
+}
+
+/* Leaflet's zoom buttons and attribution, in the theme */
+.surveyr-geo .leaflet-container {
+  font-family: inherit;
+}
+.surveyr-geo .leaflet-bar {
+  border: 0;
+  border-radius: var(--surveyr-geo-radius);
+  box-shadow: var(--sjs-shadow-small, 0 1px 2px 0 rgba(0, 0, 0, 0.15)), 0 0 0 1px var(--surveyr-geo-border);
+  overflow: hidden;
+}
+.surveyr-geo .leaflet-bar a {
+  width: calc(5 * var(--surveyr-geo-unit));
+  height: calc(5 * var(--surveyr-geo-unit));
+  line-height: calc(5 * var(--surveyr-geo-unit));
+  border-bottom-color: var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+  background: var(--surveyr-geo-surface);
+  color: var(--surveyr-geo-text);
+  font-family: inherit;
+}
+.surveyr-geo .leaflet-bar a:first-child,
+.surveyr-geo .leaflet-bar a:last-child {
+  border-radius: 0;
+}
+.surveyr-geo .leaflet-bar a:hover {
+  background: var(--sjs-primary-backcolor-light, rgba(25, 179, 148, 0.1));
+  color: var(--surveyr-geo-primary);
+}
+.surveyr-geo .leaflet-bar a.leaflet-disabled {
+  color: var(--surveyr-geo-muted);
+  background: var(--surveyr-geo-surface);
+}
+.surveyr-geo .leaflet-top.leaflet-right .leaflet-control,
+.surveyr-geo .leaflet-top.leaflet-left .leaflet-control {
+  margin-top: var(--surveyr-geo-unit);
+}
+.surveyr-geo .leaflet-right .leaflet-control {
+  margin-right: var(--surveyr-geo-unit);
+}
+/* .leaflet-container: Leaflet's own rule has the same weight and loads later */
+.surveyr-geo .leaflet-container .leaflet-control-attribution {
+  font-size: 10px;
+  background: color-mix(in srgb, var(--surveyr-geo-surface) 80%, transparent);
+  color: var(--surveyr-geo-muted);
+}
+.surveyr-geo .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: underline;
+}

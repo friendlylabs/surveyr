@@ -2365,6 +2365,43 @@
     display: none !important;
   }
 
+  /* ================= Grouped settings (admin/settings) ================= */
+  /* A column of groups (search over them, then one row each) beside the open group. */
+  .pc-settings {
+    @apply grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-10;
+  }
+  .pc-settings-nav {
+    @apply flex flex-col gap-3 self-start;
+  }
+  .pc-settings-list {
+    @apply flex flex-col gap-0.5;
+  }
+  .pc-settings-list .pc-tab {
+    @apply h-auto w-full justify-start gap-2.5 border-0 px-3 py-2.5 text-start hover:bg-pc-surface-soft;
+  }
+  .pc-settings-list .pc-tab > i {
+    @apply w-4 text-center text-pc-muted;
+  }
+  .pc-settings-list .pc-tab-active {
+    @apply bg-pc-surface-soft font-semibold text-pc-ink;
+  }
+  .pc-settings-list .pc-tab-active > i {
+    @apply text-pc-brand;
+  }
+  .pc-settings-none {
+    @apply m-0 px-3 py-3 text-sm text-pc-muted;
+  }
+  /* The open group: its title and line, its fields, then its buttons. */
+  .pc-settings-head {
+    @apply mb-6 border-b border-pc-border-soft pb-5;
+  }
+  .pc-settings-head .pc-section-desc {
+    @apply max-w-4xl;
+  }
+  .pc-settings-foot {
+    @apply mt-6 flex flex-wrap gap-2;
+  }
+
   /* ================= Dropdown (pc-dropdown.js) ================= */
   .pc-dropdown {
     @apply relative inline-flex;

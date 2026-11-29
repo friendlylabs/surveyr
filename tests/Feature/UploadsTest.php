@@ -138,6 +138,20 @@ class UploadsTest extends TestCase
         $this->actingAs($this->owner)->get(route('forms.responses.upload', [$this->form, $other, $upload]))->assertNotFound();
     }
 
+    public function test_recordings_play_in_the_browser_and_other_files_download(): void
+    {
+        $submission = Submission::factory()->to($this->form)->create();
+        $recording = Upload::factory()->sentWith($submission)->stored('WEBM')->create(['name' => 'story.webm', 'type' => 'audio/webm']);
+        $script = Upload::factory()->sentWith($submission)->stored('<script>')->create(['name' => 'page.html', 'type' => 'text/html']);
+
+        $link = fn (Upload $upload) => URL::temporarySignedRoute('files.upload', now()->addMinutes(5), ['upload' => $upload->hash]);
+
+        $this->get($link($recording))->assertOk()->assertHeader('Content-Type', 'audio/webm')
+            ->assertHeader('Content-Disposition', 'inline; filename=story.webm')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get($link($script))->assertOk()->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertHeader('Content-Disposition', 'attachment; filename=page.html');
+    }
+
     public function test_files_in_s3_or_r2_open_through_that_storages_own_signed_link(): void
     {
         foreach (['s3', 'r2'] as $driver) {
