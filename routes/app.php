@@ -16,6 +16,10 @@ use App\Http\Controllers\App\FormsController;
 use App\Http\Controllers\App\FormSettingsController;
 use App\Http\Controllers\App\FormWebhooksController;
 use App\Http\Controllers\App\ProfileController;
+use App\Http\Controllers\App\ReportEditorController;
+use App\Http\Controllers\App\ReportFormsController;
+use App\Http\Controllers\App\ReportsController;
+use App\Http\Controllers\App\ReportShareController;
 use App\Http\Controllers\App\ResponsesVisualizeController;
 use App\Http\Controllers\App\SpacesController;
 use App\Http\Controllers\App\SubmissionViewsController;
@@ -40,6 +44,13 @@ Route::prefix('forms')->group(function () {
     VisualizationChartsController::routes();
     // last: /{form} would otherwise catch the paths above
     FormOverviewController::routes();
+});
+Route::prefix('reports')->group(function () {
+    ReportEditorController::routes();
+    ReportFormsController::routes();
+    ReportShareController::routes();
+    // last: /{report} would otherwise catch the paths above
+    ReportsController::routes();
 });
 Route::prefix('spaces')->group(fn () => SpacesController::routes());
 Route::prefix('flags')->group(fn () => FlagGroupsController::routes());

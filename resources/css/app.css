@@ -454,6 +454,10 @@
   .pc-page-head {
     @apply flex flex-none items-center gap-3 px-7 pt-6 pb-5 max-sm:px-4 max-sm:pt-4 max-sm:pb-4;
   }
+  /* the report builder (app/reports/edit): a slimmer head, leaving the studio's panes more height */
+  .pc-sheet:has(.pc-studio) > .pc-page-head {
+    @apply py-3 max-sm:py-2.5;
+  }
   /* a zone (app/zones/show): the same slim head, for the spreadsheet's rows */
   .pc-sheet:has(> #pcContent > .pc-spreadsheet-frame) > .pc-page-head {
     @apply py-1.5 max-sm:py-1.5;
@@ -3189,6 +3193,323 @@
     @apply -ms-2 me-1 grid size-6 place-items-center rounded-pc-control text-pc-muted hover:bg-pc-surface-soft
       hover:text-pc-text;
   }
+
+  /* Reports (app/reports): the document across the page's width like any other page, its charts as many across as
+     fit (one on a narrow screen; two on paper, reports/index.js lays them out for print). */
+  .pc-report {
+    @apply flex w-full flex-col gap-6 pb-10 max-sm:pb-6;
+  }
+  /* nothing to show yet: the empty state in the middle of the page, as on Visualize */
+  .pc-report-empty {
+    @apply flex flex-1 flex-col items-center justify-center;
+  }
+  .pc-report-head {
+    @apply flex flex-col gap-2 border-b border-pc-border-soft pb-5;
+  }
+  .pc-report-title {
+    @apply m-0 text-[26px] leading-tight font-bold text-pc-ink max-sm:text-[22px];
+  }
+  .pc-report-lead {
+    @apply m-0 text-[15px] text-pc-text-2;
+  }
+  .pc-report-meta {
+    @apply m-0 text-xs text-pc-muted;
+  }
+  .pc-report-section {
+    @apply flex scroll-mt-6 flex-col gap-3;
+  }
+  .pc-report-section-head {
+    @apply flex min-h-8 items-center gap-3;
+  }
+  .pc-report-heading {
+    @apply m-0 text-lg leading-snug font-bold text-pc-ink;
+  }
+  .pc-report-untitled {
+    @apply text-xs font-semibold tracking-wide text-pc-muted uppercase;
+  }
+  .pc-report-text {
+    @apply m-0 max-w-[72ch] text-[15px] leading-relaxed text-pc-text;
+  }
+  .pc-report-query {
+    @apply rounded-pc-control bg-pc-brand-soft px-1 font-semibold text-pc-brand-ink;
+  }
+  .pc-report-query-failed {
+    @apply bg-pc-surface-alt text-pc-muted;
+  }
+  .pc-report-hint {
+    @apply m-0 text-[13px] text-pc-muted;
+  }
+  .pc-report-charts {
+    @apply grid grid-cols-[repeat(auto-fit,minmax(400px,1fr))] items-stretch gap-4 max-md:grid-cols-1;
+  }
+  /* cards in a row share its height, their content from the top (no chart pushed down under a gap) */
+  .pc-report-charts > .pc-viz-card {
+    @apply min-w-0;
+  }
+  .pc-report-charts > .pc-viz-card > .pc-viz-head + * {
+    @apply mt-0;
+  }
+  /* the editor's add line between sections: shows on hover or focus, always when there are none */
+  .pc-report-insert {
+    @apply -my-3;
+  }
+  .pc-report-insert:hover .pc-filter-insert,
+  .pc-report:not(:has(.pc-report-section)) .pc-filter-insert {
+    @apply opacity-100;
+  }
+  .pc-report-insert .pc-filter-insert > span {
+    @apply bg-pc-sheet;
+  }
+  .pc-report-forms {
+    @apply m-0 flex list-none flex-col gap-3 p-0;
+  }
+  .pc-report-form {
+    @apply rounded-pc-control border border-pc-border-soft p-3;
+  }
+  .pc-report-sources {
+    @apply m-0 flex list-none flex-col gap-1 p-0 text-[13px];
+  }
+  .pc-report-sources > li {
+    @apply flex min-w-0 items-baseline gap-2;
+  }
+  .pc-report-sources code {
+    @apply text-pc-ink;
+  }
+  .pc-filter-rule.pc-report-expression {
+    @apply grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,0.7fr)_minmax(0,1.6fr)_auto];
+  }
+  .pc-report-expression > .pc-textarea {
+    @apply min-h-9 resize-y;
+  }
+  .pc-report-expression-answer {
+    @apply col-span-full text-xs text-pc-muted empty:hidden;
+  }
+  /* a section with one chart: its text and the chart side by side (stacked on a narrow screen) */
+  .pc-report-split {
+    @apply grid grid-cols-2 items-start gap-5 max-md:grid-cols-1;
+  }
+  .pc-report-split > .pc-report-chart-one > .pc-viz-card {
+    @apply min-w-0;
+  }
+
+  /* The report studio (app/reports/edit): the rail, the canvas (the sections on a page of the report's width) and the
+     inspector, each scrolling on its own; the rail and inspector fold away (reports/studio.js), and on a narrow screen
+     the canvas has the width to itself. */
+  .pc-studio {
+    @apply flex min-h-0 flex-1 border-t border-pc-border-soft;
+  }
+  /* the side panes slide: their width eases to nothing (and back), the content in a box of the pane's full width so it
+     slides rather than squeezes */
+  .pc-studio-rail,
+  .pc-studio-inspector {
+    @apply min-h-0 w-64 flex-none overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none;
+  }
+  .pc-studio-rail {
+    @apply border-e border-pc-border-soft max-lg:hidden;
+  }
+  .pc-studio-inspector {
+    @apply w-80 border-s border-pc-border-soft max-xl:hidden;
+  }
+  .pc-studio-pane {
+    @apply flex h-full w-64 flex-col gap-5 overflow-y-auto p-4;
+  }
+  .pc-studio-inspector > .pc-studio-pane {
+    @apply w-80;
+  }
+  /* the pane toggles look like the header's other buttons: the pane showing or not is their state */
+  .pc-btn.pc-btn-secondary[data-studio-toggle][aria-pressed="true"] {
+    @apply border-pc-border bg-pc-surface text-pc-text-2 hover:bg-pc-surface-soft hover:text-pc-text-2;
+  }
+  .pc-studio.pc-studio-no-rail .pc-studio-rail,
+  .pc-studio.pc-studio-idle .pc-studio-inspector {
+    @apply w-0 border-0 opacity-0;
+  }
+  .pc-studio-canvas {
+    @apply min-h-0 min-w-0 flex-1 overflow-y-auto bg-pc-surface-alt px-6 py-6 max-sm:px-3 max-sm:py-4;
+  }
+  .pc-studio-page {
+    @apply flex w-full flex-col gap-4 pb-10;
+  }
+  /* the add line under the sections: always showing, on the canvas's background */
+  .pc-studio-add > .pc-filter-insert {
+    @apply opacity-100;
+  }
+  .pc-studio-add > .pc-filter-insert > span {
+    @apply bg-pc-surface-alt;
+  }
+  /* no sections yet: the empty state alone on the canvas, which is one button adding the first section */
+  .pc-studio-blank {
+    @apply flex min-h-full w-full flex-1 cursor-pointer flex-col items-center justify-center border-0 bg-transparent p-0
+      text-inherit;
+  }
+  .pc-studio-page:has(.pc-studio-blank) {
+    @apply min-h-full pb-0;
+  }
+  .pc-studio-group {
+    @apply flex flex-col gap-1.5;
+  }
+  .pc-studio-group-grow {
+    @apply min-h-0 flex-1;
+  }
+  .pc-studio-group-head {
+    @apply flex min-h-7 items-center justify-between gap-2;
+  }
+  .pc-studio-kicker {
+    @apply text-[11px] font-bold tracking-wider text-pc-muted uppercase;
+  }
+  .pc-studio-note {
+    @apply m-0 text-xs leading-relaxed text-pc-muted;
+  }
+  .pc-studio-list {
+    @apply m-0 flex list-none flex-col gap-0.5 p-0;
+  }
+  .pc-studio-row {
+    @apply flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-pc-control border-0 bg-transparent px-2 py-1.5
+      text-start text-[13px] text-pc-text hover:bg-pc-surface-alt;
+  }
+  .pc-studio-row[aria-current="true"] {
+    @apply bg-pc-brand-soft font-semibold text-pc-brand-ink;
+  }
+  .pc-studio-row[aria-current="true"] .text-pc-muted {
+    @apply text-pc-brand-ink/70;
+  }
+  .pc-studio-grip {
+    @apply text-xs text-pc-muted opacity-0 transition-opacity;
+  }
+  .pc-studio-outline-row:hover .pc-studio-grip {
+    @apply opacity-100;
+  }
+  [data-studio-outline] > li {
+    @apply cursor-grab;
+  }
+  .is-dragging {
+    @apply opacity-40;
+  }
+  /* where a dragged section will land: a brand line in the gap above (or under the last) */
+  [data-studio-sortable].is-drop-before,
+  [data-studio-sortable].is-drop-after {
+    @apply relative;
+  }
+  [data-studio-sortable].is-drop-before::before,
+  [data-studio-sortable].is-drop-after::after {
+    @apply pointer-events-none absolute inset-x-0 h-0.5 rounded-full bg-pc-brand content-[''];
+  }
+  [data-studio-sortable].is-drop-before::before {
+    @apply -top-[9px];
+  }
+  [data-studio-sortable].is-drop-after::after {
+    @apply -bottom-[9px];
+  }
+  [data-studio-outline] > .is-drop-before::before {
+    @apply -top-px;
+  }
+  [data-studio-outline] > .is-drop-after::after {
+    @apply -bottom-px;
+  }
+  .pc-studio-number {
+    @apply grid size-5 flex-none place-items-center rounded-pc-control bg-pc-surface-alt text-[11px] font-semibold text-pc-muted;
+  }
+  .pc-studio-row[aria-current="true"] .pc-studio-number,
+  .pc-studio-section.is-selected .pc-studio-number {
+    @apply bg-pc-brand text-pc-on-brand;
+  }
+  .pc-studio-dot {
+    @apply inline-block size-2 flex-none rounded-full bg-pc-muted-2;
+  }
+  .pc-studio-dot-1 { @apply bg-pc-chart-1; }
+  .pc-studio-dot-2 { @apply bg-pc-chart-2; }
+  .pc-studio-dot-3 { @apply bg-pc-chart-3; }
+  .pc-studio-dot-4 { @apply bg-pc-chart-4; }
+  .pc-studio-dot-5 { @apply bg-pc-chart-5; }
+  .pc-studio-dot-6 { @apply bg-pc-chart-6; }
+  .pc-studio-dot-7 { @apply bg-pc-chart-7; }
+  .pc-studio-dot-8 { @apply bg-pc-chart-8; }
+  .pc-studio-count {
+    @apply inline-flex flex-none items-center gap-1 text-[11px] text-pc-muted;
+  }
+  .pc-studio-query {
+    @apply flex min-w-0 items-baseline gap-2 px-2 py-1 text-[13px];
+  }
+  .pc-studio-value {
+    @apply flex-none font-semibold text-pc-ink tabular-nums;
+  }
+  .pc-studio-value.pc-report-query-failed {
+    @apply text-xs font-normal text-pc-danger;
+  }
+
+  /* a section: a card on the canvas, ringed when selected */
+  .pc-studio-section {
+    @apply flex scroll-mt-4 flex-col rounded-pc-card border border-pc-border bg-pc-surface transition-shadow;
+  }
+  .pc-studio-section.is-selected {
+    @apply border-pc-brand/50;
+  }
+  .pc-studio-section-head {
+    @apply flex items-center gap-2 border-b border-pc-border-soft px-3 py-2;
+  }
+  .pc-studio-handle {
+    @apply grid size-6 flex-none cursor-grab place-items-center rounded-pc-control text-pc-muted hover:bg-pc-surface-alt;
+  }
+  .pc-studio-title {
+    @apply h-8 min-w-0 flex-1 rounded-pc-control border border-transparent bg-transparent px-2 text-[15px] font-semibold
+      text-pc-ink outline-none placeholder:font-normal placeholder:text-pc-muted hover:border-pc-border-soft
+      focus:border-pc-brand focus:bg-pc-surface;
+  }
+  .pc-studio-section-body {
+    @apply flex flex-col gap-4 p-5 max-sm:p-4;
+  }
+  .pc-studio-section-body.pc-report-split {
+    @apply grid;
+  }
+  .pc-studio-text {
+    @apply flex min-w-0 flex-col gap-2;
+  }
+  .pc-studio-body {
+    @apply block min-h-16 w-full resize-none overflow-hidden rounded-pc-control border border-transparent bg-transparent
+      px-2 py-1.5 text-[15px] leading-relaxed text-pc-text outline-none placeholder:text-pc-muted hover:border-pc-border-soft
+      focus:border-pc-brand;
+  }
+  .pc-studio-asked {
+    @apply flex flex-wrap gap-1.5 px-2;
+  }
+  .pc-studio-chip {
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-pc-control border border-pc-border-soft bg-pc-surface-alt
+      py-0.5 ps-2 pe-1 text-xs text-pc-muted;
+  }
+  .pc-studio-chip > code {
+    @apply truncate;
+  }
+  .pc-studio-section-foot {
+    @apply flex border-t border-pc-border-soft px-3 py-1.5;
+  }
+  .pc-studio-section .pc-viz-card {
+    @apply cursor-pointer transition-shadow;
+  }
+  .pc-studio-section .pc-viz-card.is-selected {
+    @apply border-pc-brand/50;
+  }
+
+  /* the inspector: one block at a time */
+  .pc-studio-inspect {
+    @apply flex flex-col gap-4;
+  }
+  .pc-studio-inspect-head {
+    @apply flex min-h-7 items-center justify-between gap-2;
+  }
+  .pc-studio-inspect-foot {
+    @apply flex items-center gap-2 border-t border-pc-border-soft pt-4;
+  }
+  .pc-studio-chart-form .pc-tabs-field {
+    @apply w-full;
+  }
+
+  /* the public link's page: the report on the page's own background, a slim bar above it */
+  .pc-report-public {
+    @apply w-full px-7 py-6 max-sm:px-4;
+  }
+  .pc-report-public-bar {
+    @apply mb-6 flex items-center gap-3;
+  }
 }
 
 /* ================= Spreadsheet (zones; resources/js/libs/surveyr_sheets grid.js) ================= */
@@ -3663,6 +3984,51 @@
     flex: 0 0 calc((100% - 16px) / 2);
     min-width: 0;
     padding: 20px;
+  }
+  /* Reports: the document full width, each section's cards in rows of two (resources/js/reports/index.js), a heading kept
+     with what follows it */
+  .pc-report,
+  .pc-report-public {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+  .pc-report > * + * {
+    margin-top: 6mm;
+  }
+  .pc-report-section > * + * {
+    margin-top: 3mm;
+  }
+  .pc-report-section-head {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .pc-report-charts {
+    display: block;
+  }
+  .pc-report-split {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .pc-report-split > * {
+    flex: 0 0 calc((100% - 16px) / 2);
+    min-width: 0;
+  }
+  .pc-report-charts > * + * {
+    margin-top: 4mm;
+  }
+  .pc-report-text {
+    max-width: none;
+    orphans: 3;
+    widows: 3;
+  }
+  .pc-report-query {
+    background: none;
+    padding: 0;
+    color: inherit;
   }
   .pc-viz-print-row .pc-viz-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

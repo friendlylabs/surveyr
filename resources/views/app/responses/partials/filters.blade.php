@@ -3,7 +3,7 @@
     Apply reloads the page with them (?filters=); they can be saved as a view (partials/save-view) or, on a view the
     user may change, saved back into it. Used by the responses table and Visualize.
 --}}
-<x-dialog.offcanvas id="responsesFilter" :title="__('Filter responses')" :subtitle="$activeView ? __('View: :name', ['name' => $activeView->name]) : null">
+<x-dialog.offcanvas id="responsesFilter" :title="__('Filter responses')" :subtitle="$activeView ? __('View: :name', ['name' => $activeView->name]) : null" data-filter-panel data-filter-config="responseFiltersConfig">
     <x-form.date id="filterDates" name="from" end-name="to" :label="__('Submitted')" range :value="$filters['from']" :end-value="$filters['to']" />
 
     {{-- the add line shows when the rules are hovered or it has focus (always, faintly, on touch screens) --}}
