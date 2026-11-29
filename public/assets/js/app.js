@@ -108,7 +108,11 @@ async function submitForm(event, responseHandler = null) {
       if (data.redirect) {
         setTimeout(() => {
           window.pcPageLoader?.show();
+          const target = new URL(data.redirect, window.location.href);
+          const here = new URL(window.location.href);
           window.location.href = data.redirect;
+          // the same page with only a new #anchor doesn't load again by itself
+          if (target.hash && target.origin + target.pathname + target.search === here.origin + here.pathname + here.search) window.location.reload();
         }, 800);
       }
     } else {
@@ -273,6 +277,18 @@ function fillForm(form, fields) {
    * forms and menus in the row keep working as usual.
    */
   const phone = window.matchMedia("(max-width: 639.98px)");
+
+  // a table left with one named heading on a phone (the rest pc-col-more / pc-col-hide, the checkbox, or headings with
+  // screen-reader text only, like Actions) hides its head there: app.css .pc-table-lone-head
+  pc.qsa(".pc-table").forEach((table) => {
+    const named = pc.qsa("thead th", table).filter((th) => {
+      if (th.matches(".pc-col-more, .pc-col-hide, .pc-col-select")) return false;
+      const visible = th.cloneNode(true);
+      visible.querySelectorAll(".sr-only").forEach((hidden) => hidden.remove());
+      return visible.textContent.trim() !== "";
+    });
+    table.classList.toggle("pc-table-lone-head", named.length === 1);
+  });
 
   /** The row's details row, built on first use. */
   function detailsRow(row) {

@@ -60,7 +60,8 @@
 
   /**
    * The Creator in the app's current theme, in the app's colours: its toolbars and panels on the sheet colour, the
-   * canvas behind the form on the page background, and the brand colour for its accents.
+   * canvas behind the form on the page background, the brand colour for its accents, and the border colour around its
+   * light buttons.
    */
   function applyTheme() {
     const dark = document.documentElement.dataset.pcTheme === "dark";
@@ -70,6 +71,7 @@
     const sheet = token("--color-pc-sheet");
     const canvas = token("--color-pc-bg");
     const brand = token("--color-pc-brand");
+    const border = token("--color-pc-border");
     creator.applyCreatorTheme({
       ...base,
       cssVariables: {
@@ -77,6 +79,15 @@
         ...(brand ? { "--sjs2-color-project-brand-600": brand } : {}),
         ...(sheet ? { "--sjs2-color-bg-basic-primary": sheet } : {}),
         ...(canvas ? { "--sjs2-color-utility-surface-designer": canvas, "--sjs2-color-utility-surface-survey": canvas } : {}),
+        // its light buttons get a border line in place of their faint shadow, which left them white on white
+        ...(border
+          ? {
+              "--ctr-button-shadow-offset-y": "0px",
+              "--ctr-button-shadow-blur": "0px",
+              "--ctr-button-shadow-spread": "1px",
+              "--ctr-button-shadow-color": border,
+            }
+          : {}),
       },
     });
   }

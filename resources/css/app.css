@@ -772,6 +772,18 @@
   .pc-builder > * {
     @apply h-full;
   }
+  /* SurveyJS's scroll areas (sv-scroll: the Creator's canvas, toolbox and settings) pair a scroller with a bar of their
+     own and keep the two in step both ways. Smooth scrolling animated each of those syncs, so they undid each other and
+     the wheel did nothing; they scroll instantly instead. Their bar goes (overlay scrollbars hid it anyway) and the
+     overlay thumb (pc-scrollbar.js) is drawn over the scroller as on any other area. !important: SurveyJS's styles sit
+     outside the layers. */
+  .sv-scroll__scroller,
+  .sv-scroll__scrollbar {
+    scroll-behavior: auto !important;
+  }
+  html.pc-overlay-scroll .sv-scroll__scrollbar {
+    display: none !important;
+  }
   /* Choices from a zone (pages/zone-choices.js), in the Creator's own dialog with its fields laid out like legacy's data
      link modal: small capital labels over compact fields, two or three to a row, hints under the field. The footer:
      Cancel at the start, the trash button beside Update at the end. !important throughout: the Creator's own styles sit
@@ -2860,6 +2872,41 @@
   }
   .pc-table :is(.pc-col-more, .pc-col-hide) {
     @apply max-sm:hidden;
+  }
+  /* on a phone the table takes the screen's width exactly: the essential column gets what the checkbox and actions
+     leave, and its long text truncates, so the row's actions stay on screen */
+  .pc-table:has(:is(.pc-col-more, .pc-col-hide)) {
+    @apply max-sm:table-fixed;
+  }
+  .pc-table:has(:is(.pc-col-more, .pc-col-hide)) tbody td {
+    @apply max-sm:overflow-hidden;
+  }
+  /* the fixed layout takes its widths from the first row (the head may be hidden): the checkbox and a row's actions
+     menu keep their own, the rest goes to the essential column */
+  .pc-table:has(:is(.pc-col-more, .pc-col-hide)) tbody td.pc-col-select {
+    @apply max-sm:w-10;
+  }
+  .pc-table:has(:is(.pc-col-more, .pc-col-hide)) tbody td:last-child:not(:first-child):has(> :is(.pc-dropdown, .pc-btn, button)) {
+    @apply max-sm:w-12;
+  }
+  /* with one named column left on a phone, its heading says nothing the rows don't: the head steps aside (app.js marks
+     the table) */
+  .pc-table.pc-table-lone-head thead {
+    @apply max-sm:hidden;
+  }
+  /* x-table's rows: a faint line under each (none under the last); on a phone a row's details row carries the line, so
+     the two read as one */
+  .pc-table-inset tbody tr > td {
+    @apply border-b border-pc-border-soft;
+  }
+  .pc-table-inset tbody tr:has(+ tr.pc-row-details) > td {
+    @apply max-sm:border-b-0;
+  }
+  .pc-table.pc-table-inset tbody tr.pc-row-details > td {
+    @apply max-sm:border-b;
+  }
+  .pc-table.pc-table-inset tbody tr:last-child > td {
+    @apply border-b-0;
   }
   .pc-table tbody tr[data-pc-expandable] {
     @apply max-sm:cursor-pointer;
