@@ -6,17 +6,13 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** The user's language and the workspace's default. */
     public function up(): void
     {
-        // a user's interface language; null follows their workspace's default
         Schema::table('users', function (Blueprint $table) {
             $table->string('locale', 10)->nullable()->after('current_workspace_id');
         });
 
-        // the language new members start with; null follows the app default
         Schema::table('workspaces', function (Blueprint $table) {
             $table->string('locale', 10)->nullable()->after('name');
         });

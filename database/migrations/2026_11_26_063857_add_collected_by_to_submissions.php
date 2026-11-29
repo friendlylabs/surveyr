@@ -6,13 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** Who collected the response. */
     public function up(): void
     {
-        // the staff member who collected the response (signed in, in the form's workspace); null for respondents who
-        // filled the form in themselves. Kept when the account goes: users are disabled, not deleted
         Schema::table('submissions', function (Blueprint $table) {
             $table->foreignId('collected_by')->nullable()->after('form_id')->constrained('users')->nullOnDelete();
         });

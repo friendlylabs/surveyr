@@ -6,12 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** The response's IP address. */
     public function up(): void
     {
-        // the address the response was sent from (IPv4 or IPv6); null for responses from before it was recorded
         Schema::table('submissions', function (Blueprint $table) {
             $table->string('ip_address', 45)->nullable()->after('collected_by');
         });

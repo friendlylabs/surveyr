@@ -7,13 +7,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** A public hash on roles. */
     public function up(): void
     {
-        // roles reach the page (the users screens), so they get a public hash like every such record (HasHash);
-        // existing roles are filled in
         Schema::table('roles', function (Blueprint $table) {
             $table->char('hash', 20)->nullable()->after('id');
         });

@@ -6,12 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** Workspaces (the tenant), their members, and the user's current workspace. */
     public function up(): void
     {
-        // the tenant: every form, space, report and zone carries a workspace_id (App\Models\Concerns\BelongsToWorkspace)
         Schema::create('workspaces', function (Blueprint $table) {
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, used in urls in place of the id');
@@ -21,7 +18,6 @@ return new class extends Migration
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
 
-        // membership, with the member's role in that workspace (App\Enums\WorkspaceRole)
         Schema::create('workspace_user', function (Blueprint $table) {
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -33,7 +29,6 @@ return new class extends Migration
             $table->index('user_id');
         });
 
-        // the workspace the user is working in; emptied (not cascaded) when it is deleted
         Schema::table('users', function (Blueprint $table) {
             $table->foreignId('current_workspace_id')->nullable()->after('role_id')->constrained('workspaces')->nullOnDelete();
         });

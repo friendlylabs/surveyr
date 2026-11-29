@@ -6,12 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** A Visualize tab's charts. */
     public function up(): void
     {
-        // the charts on a Visualize tab: one question's summary, or a grouped chart, with its rules
         Schema::create('visualization_charts', function (Blueprint $table) {
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, used in urls in place of the id');

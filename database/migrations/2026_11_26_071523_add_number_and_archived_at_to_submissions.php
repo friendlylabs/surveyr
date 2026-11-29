@@ -7,19 +7,14 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** The response's number in its form, and its archiving. */
     public function up(): void
     {
-        // number: the response's place in its form (1, 2, 3 ...), shown as RSP-12; archived_at: set aside out of the
-        // list (responses are archived, not deleted; only a purge deletes them)
         Schema::table('submissions', function (Blueprint $table) {
             $table->unsignedInteger('number')->nullable()->after('form_id');
             $table->timestamp('archived_at')->nullable()->after('meta');
         });
 
-        // number the responses already there, oldest first within each form
         DB::table('submissions')->select('form_id')->distinct()->pluck('form_id')->each(function (int $formId) {
             $number = 0;
             DB::table('submissions')->where('form_id', $formId)->orderBy('id')->pluck('id')

@@ -6,13 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** A form's responses. */
     public function up(): void
     {
-        // a form's responses ("submissions"; legacy collections + collection_payloads): the answers as SurveyJS
-        // gives them, and a little about how they came in
         Schema::create('submissions', function (Blueprint $table) {
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, used in urls in place of the id');

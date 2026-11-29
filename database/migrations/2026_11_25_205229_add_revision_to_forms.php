@@ -6,13 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** The form content's save count. */
     public function up(): void
     {
-        // counts saves of the form's content: the builder sends the revision it loaded, so one editor's autosave can't
-        // silently overwrite another's (FormsController::saveContent)
         Schema::table('forms', function (Blueprint $table) {
             $table->unsignedInteger('revision')->default(0)->after('content');
         });

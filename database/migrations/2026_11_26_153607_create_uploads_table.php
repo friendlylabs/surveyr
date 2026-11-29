@@ -6,14 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** Files uploaded to a form. */
     public function up(): void
     {
-        // files respondents upload to a form, kept privately in the storage chosen at the time (App\Support\FileStorage);
-        // answers refer to them as "upload:{hash}". Until its response is sent an upload belongs to no submission, and
-        // those left that way are pruned
         Schema::create('uploads', function (Blueprint $table) {
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, used in answers and urls in place of the id');

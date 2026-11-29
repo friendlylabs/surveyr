@@ -6,12 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** Spaces inside a workspace, and their members. */
     public function up(): void
     {
-        // a project inside a workspace: groups forms and decides who can work on them
         Schema::create('spaces', function (Blueprint $table) {
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, used in urls in place of the id');
@@ -26,7 +23,6 @@ return new class extends Migration
             $table->index(['workspace_id', 'name']);
         });
 
-        // membership, with the member's role in that space (App\Enums\SpaceRole)
         Schema::create('space_user', function (Blueprint $table) {
             $table->foreignId('space_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();

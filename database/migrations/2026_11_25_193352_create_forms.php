@@ -6,9 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** Forms, their spaces, and the people they're shared with. */
     public function up(): void
     {
         Schema::create('forms', function (Blueprint $table) {
@@ -33,7 +31,6 @@ return new class extends Migration
             $table->index(['workspace_id', 'updated_at']);
         });
 
-        // a form can sit in several spaces; its access is the union of the user's roles across them
         Schema::create('form_space', function (Blueprint $table) {
             $table->foreignId('form_id')->constrained()->cascadeOnDelete();
             $table->foreignId('space_id')->constrained()->cascadeOnDelete();
@@ -42,7 +39,6 @@ return new class extends Migration
             $table->index('space_id');
         });
 
-        // people the owner shares the form with, outside any space
         Schema::create('form_user', function (Blueprint $table) {
             $table->foreignId('form_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();

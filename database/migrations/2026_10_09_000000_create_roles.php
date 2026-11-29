@@ -6,9 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** Roles, and the user's role. */
     public function up(): void
     {
         Schema::create('roles', function (Blueprint $table) {
@@ -19,7 +17,6 @@ return new class extends Migration
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
 
-        // users.role_id: nullable, and emptied (not cascaded) when its role is deleted
         Schema::table('users', function (Blueprint $table) {
             $table->foreignId('role_id')->nullable()->after('remember_token')->constrained('roles')->onDelete('set null');
         });

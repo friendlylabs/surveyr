@@ -6,13 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** A form's saved response views. */
     public function up(): void
     {
-        // a form's saved views of its responses (legacy collection_filters): a name and the filter rules, shared with
-        // everyone who can see the form
         Schema::create('submission_views', function (Blueprint $table) {
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, used in urls in place of the id');

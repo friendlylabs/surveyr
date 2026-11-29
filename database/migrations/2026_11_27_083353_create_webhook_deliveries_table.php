@@ -6,13 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** A form's webhook calls. */
     public function up(): void
     {
-        // each time a form's webhook is called (a new response, or a test), and how it went (App\Support\Webhooks);
-        // kept for a while so the form's team can see what was sent and resend what failed, then pruned
         Schema::create('webhook_deliveries', function (Blueprint $table) {
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, sent with the request');

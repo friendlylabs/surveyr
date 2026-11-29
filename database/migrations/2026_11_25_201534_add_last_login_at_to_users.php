@@ -6,12 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** The user's last sign-in. */
     public function up(): void
     {
-        // set on every sign-in, whichever way (App\Listeners\RecordLastSignIn); null until the first
         Schema::table('users', function (Blueprint $table) {
             $table->timestamp('last_login_at')->nullable()->after('disabled_at');
         });
