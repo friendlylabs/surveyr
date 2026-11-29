@@ -22,6 +22,8 @@ use App\Http\Controllers\App\SubmissionViewsController;
 use App\Http\Controllers\App\VisualizationChartsController;
 use App\Http\Controllers\App\VisualizationTabsController;
 use App\Http\Controllers\App\WorkspacesController;
+use App\Http\Controllers\App\ZoneChangesController;
+use App\Http\Controllers\App\ZonesController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('dashboard')->group(fn () => DashboardController::routes());
@@ -41,6 +43,10 @@ Route::prefix('forms')->group(function () {
 });
 Route::prefix('spaces')->group(fn () => SpacesController::routes());
 Route::prefix('flags')->group(fn () => FlagGroupsController::routes());
+Route::prefix('zones')->group(function () {
+    ZoneChangesController::routes();
+    ZonesController::routes();
+});
 Route::prefix('profile')->group(fn () => ProfileController::routes());
 Route::prefix('components')->group(fn () => ComponentsController::routes());
 Route::prefix('workspaces')->group(fn () => WorkspacesController::routes());

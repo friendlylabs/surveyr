@@ -4,6 +4,10 @@
     components in resources/views/components. Delete this page once the team knows the kit.
 --}}
 <x-layout-app :title="__('Components')">
+    @push('head')
+        @vite('resources/js/zones/index.js')
+    @endpush
+
     <div class="flex flex-col pb-6">
 
         {{-- ============ Buttons ============ --}}
@@ -343,6 +347,44 @@
                     <span>Rows: <code>&lt;x-action.edit&gt;</code> / <code>&lt;x-action.delete&gt;</code> for real records</span>
                 </x-slot:footer>
             </x-table>
+        </section>
+
+        {{-- ============ Sheet ============ --}}
+        <section id="sheet" class="pc-section" aria-labelledby="sheetTitle">
+            <h2 id="sheetTitle" class="pc-section-title mb-4">Sheet <span class="text-xs font-normal text-pc-muted">resources/js/libs/surveyr_sheets · resources/js/zones/index.js · edits stay on this page</span></h2>
+            @php
+                $sheetColumns = [
+                    ['key' => 'a1b2c3d4', 'name' => 'School', 'type' => 'text', 'public' => true, 'width' => 200],
+                    ['key' => 'b2c3d4e5', 'name' => 'Region', 'type' => 'text', 'public' => true],
+                    ['key' => 'c3d4e5f6', 'name' => 'Pupils', 'type' => 'number', 'public' => true, 'width' => 110],
+                    ['key' => 'd4e5f6a7', 'name' => 'Level', 'type' => 'choice', 'options' => ['Primary', 'Secondary'], 'public' => true, 'width' => 130],
+                    ['key' => 'e5f6a7b8', 'name' => 'Opened', 'type' => 'date', 'public' => true, 'width' => 130],
+                ];
+                $regions = ['Arusha', 'Dar es Salaam', 'Dodoma', 'Mwanza', 'Mbeya', 'Tanga'];
+                $sheetRows = collect(range(1, 2000))->map(fn ($i) => [
+                    'hash' => str_pad(dechex($i), 20, '0', STR_PAD_LEFT),
+                    'position' => $i,
+                    'cells' => [
+                        'a1b2c3d4' => "School {$i}",
+                        'b2c3d4e5' => $regions[$i % count($regions)],
+                        'c3d4e5f6' => ($i * 37) % 1400 + 40,
+                        'd4e5f6a7' => $i % 3 ? 'Primary' : 'Secondary',
+                        'e5f6a7b8' => sprintf('%d-%02d-%02d', 1960 + $i % 60, $i % 12 + 1, $i % 28 + 1),
+                    ],
+                ]);
+                $sheetConfig = ['columns' => $sheetColumns, 'rows' => $sheetRows, 'readOnly' => false, 'frozenColumns' => 1];
+            @endphp
+            <div class="pc-spreadsheet-frame h-[28rem] overflow-hidden rounded-pc-sm border border-pc-border-soft">
+                <script type="application/json" data-sheet-config>@json($sheetConfig)</script>
+                <div class="min-h-0 flex-1" data-sheet></div>
+                <div class="pc-spreadsheet-bar">
+                    {{-- on a zone's page, + adds a sheet (ZoneSheetsController@store); here it's only shown --}}
+                    <span class="pc-spreadsheet-add" aria-hidden="true"><i class="fa-regular fa-plus"></i></span>
+                    <div class="pc-spreadsheet-tabs"><span class="pc-spreadsheet-tab" aria-current="page">Schools</span><span class="pc-spreadsheet-tab">Regions</span></div>
+                    <span class="pc-spreadsheet-status" data-sheet-status></span>
+                    <span class="pc-spreadsheet-count" data-sheet-count>2,000 rows</span>
+                </div>
+            </div>
         </section>
     </div>
 

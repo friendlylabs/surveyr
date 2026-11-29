@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\SpaceRole;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\HasHash;
+use App\Support\Zones\ZoneReferences;
 use Database\Factories\FormFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -46,12 +47,20 @@ class Form extends Model
         ];
     }
 
-    /** Keeps the slug in step with the title; deleting the form deletes the files uploaded to it. */
+    /**
+     * Keeps the slug in step with the title and the zones it reads recorded (ZoneReferences); deleting the form deletes
+     * the files uploaded to it.
+     */
     protected static function booted(): void
     {
         static::saving(function (Form $form) {
             if ($form->isDirty('title') || ! $form->slug) {
                 $form->slug = Str::slug($form->title) ?: 'form';
+            }
+        });
+        static::saved(function (Form $form) {
+            if ($form->wasRecentlyCreated || $form->wasChanged('content')) {
+                ZoneReferences::index($form);
             }
         });
         static::deleting(function (Form $form) {

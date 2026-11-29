@@ -4,7 +4,9 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\Form;
+use App\Models\Zone;
 use App\Support\FormTheme;
+use App\Support\Zones\ZoneFeed;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,15 @@ class FormBuilderController extends Controller
         Gate::authorize('update', $form);
 
         $this->form = $form;
+        // the workspace's zones with a public link, for choices from a zone (pages/zone-choices.js): each sheet's
+        // columns by the names the link gives them; no rows
+        $this->zones = Zone::query()->where('is_public', true)->with('sheets')->orderBy('name')->get()
+            ->map(fn (Zone $zone) => [
+                'name' => $zone->name,
+                'url' => $zone->publicUrl(),
+                'legacyUrl' => $zone->legacy_key ? route('zones.public', $zone->legacy_key) : null,
+                'sheets' => $zone->sheets->map(fn ($sheet) => ['name' => $sheet->name, 'columns' => array_column(ZoneFeed::columns($sheet), 'name')])->values(),
+            ])->values();
 
         return view('app.forms.build', $this->data);
     }

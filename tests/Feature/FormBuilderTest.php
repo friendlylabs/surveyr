@@ -8,6 +8,8 @@ use App\Models\Form;
 use App\Models\Space;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\Zone;
+use App\Models\ZoneSheet;
 use App\Support\FormTheme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -70,6 +72,31 @@ class FormBuilderTest extends TestCase
             ->assertDontSee(route('forms.build', $form), false);
 
         $this->actingAs($this->member())->get(route('forms.preview', $form))->assertForbidden();
+    }
+
+    public function test_the_builder_offers_the_workspaces_public_zones_for_choices(): void
+    {
+        $editor = $this->member();
+        $form = $this->formInSpace($editor, SpaceRole::Editor);
+        $zone = Zone::factory()->in($this->workspace)->create(['name' => 'Schools']);
+        ZoneSheet::factory()->for($zone)->create(['name' => 'Kenya', 'columns' => [
+            ['key' => 'a1b2c3d4', 'name' => 'Name', 'type' => 'text', 'public' => true],
+            ['key' => 'b2c3d4e5', 'name' => '', 'type' => 'text', 'public' => true],
+            ['key' => 'c3d4e5f6', 'name' => 'Secret', 'type' => 'text', 'public' => false],
+        ]]);
+        Zone::factory()->in($this->workspace)->private()->create(['name' => 'Private zone']);
+        Zone::factory()->create(['name' => 'Elsewhere']);
+
+        $config = $this->actingAs($editor)->get(route('forms.build', $form))->assertOk()
+            ->assertSee('zone-choices.js', false)->viewData('zones');
+
+        // public zones of this workspace only, each sheet's columns by the names the link gives them
+        $this->assertSame([[
+            'name' => 'Schools',
+            'url' => $zone->publicUrl(),
+            'legacyUrl' => null,
+            'sheets' => [['name' => 'Kenya', 'columns' => ['Name', 'Column 1']]],
+        ]], json_decode(json_encode($config), true));
     }
 
     public function test_autosave_stores_the_definition_and_takes_the_surveys_title(): void

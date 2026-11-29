@@ -55,6 +55,9 @@
   creator.autoSaveDelay = 800;
   creator.JSON = config.content;
 
+  // a choice question's toolbar offers choices from a zone (pages/zone-choices.js)
+  window.pcZoneChoices?.(creator, config.zones || []);
+
   /**
    * The Creator in the app's current theme, in the app's colours: its toolbars and panels on the sheet colour, the
    * canvas behind the form on the page background, and the brand colour for its accents.

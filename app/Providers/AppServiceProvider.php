@@ -9,9 +9,12 @@ use App\View\Components\AppLayout;
 use App\View\Components\AuthLayout;
 use App\View\Components\PublicLayout;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Features;
@@ -49,6 +52,10 @@ class AppServiceProvider extends ServiceProvider
 
         $this->defineGates();
         $this->routesRegistrar();
+
+        // zones' public links: roomy, since a school's respondents share one address and SurveyJS asks again for
+        // every dropdown that depends on another answer; answers come from the published file, so they're cheap
+        RateLimiter::for('zones', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
     }
 
     /**
@@ -70,6 +77,9 @@ class AppServiceProvider extends ServiceProvider
 
         // the app: forms, spaces, profile, ...
         Route::middleware($member)->prefix('app')->group(base_path('routes/app.php'));
+
+        // no session or cookies: zones' public links
+        Route::middleware('api')->prefix('api')->group(base_path('routes/api.php'));
 
         // the install's administration
         Route::middleware([...$member, 'can:admin'])->prefix('admin')->name('admin.')->group(base_path('routes/admin.php'));

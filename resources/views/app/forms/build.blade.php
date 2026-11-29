@@ -37,9 +37,11 @@
         'theme' => $form->theme ?: (object) [],
         'themeUrl' => route('forms.theme', $form),
         'assetUrl' => route('forms.assets', $form),
+        'zones' => $zones,
     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 
     @push('body')
+        <script src="@asset('assets/js/pages/zone-choices.js')" defer></script>
         <script src="@asset('assets/js/pages/builder.js')" defer></script>
     @endpush
 </x-layout-app>

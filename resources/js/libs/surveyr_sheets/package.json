@@ -1,0 +1,11 @@
+{
+    "name": "@surveyr/sheets",
+    "private": true,
+    "version": "0.1.0",
+    "description": "Surveyr's spreadsheet library for zones: a headless engine (typed columns, rows, changes, undo, sorting, filtering, clipboard), workbooks of sheets, the grid and tabs that draw them, and Excel and CSV files.",
+    "type": "module",
+    "exports": "./src/index.js",
+    "scripts": {
+        "test": "node --test tests/*.test.js"
+    }
+}

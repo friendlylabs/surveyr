@@ -454,6 +454,10 @@
   .pc-page-head {
     @apply flex flex-none items-center gap-3 px-7 pt-6 pb-5 max-sm:px-4 max-sm:pt-4 max-sm:pb-4;
   }
+  /* a zone (app/zones/show): the same slim head, for the spreadsheet's rows */
+  .pc-sheet:has(> #pcContent > .pc-spreadsheet-frame) > .pc-page-head {
+    @apply py-1.5 max-sm:py-1.5;
+  }
   .pc-page-title {
     @apply min-w-0 truncate text-2xl leading-tight font-semibold tracking-[-0.02em] text-pc-ink max-sm:text-xl;
   }
@@ -763,6 +767,97 @@
   }
   .pc-builder > * {
     @apply h-full;
+  }
+  /* Choices from a zone (pages/zone-choices.js), in the Creator's own dialog with its fields laid out like legacy's data
+     link modal: small capital labels over compact fields, two or three to a row, hints under the field. The footer:
+     Cancel at the start, the trash button beside Update at the end. !important throughout: the Creator's own styles sit
+     outside the layers, so they'd win over these otherwise. */
+  .pc-zone-choices .sv-popup__content > .spg-root-modern {
+    /* sized by its fields: the dialog's column would otherwise squeeze the form to nothing */
+    flex: none !important;
+    height: auto !important;
+  }
+  .pc-zone-choices .spg-row {
+    display: flex !important;
+    gap: 12px !important;
+    margin-top: 16px !important;
+  }
+  .pc-zone-choices .spg-row:first-child {
+    margin-top: 0 !important;
+  }
+  .pc-zone-choices .spg-row > div {
+    /* share the row: the survey's halves plus the gap would wrap */
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  .pc-zone-choices .spg-question {
+    gap: 0 !important;
+    padding: 0 !important;
+  }
+  .pc-zone-choices .spg-question__header {
+    margin: 0 0 6px !important;
+    padding: 0 !important;
+  }
+  .pc-zone-choices .spg-question__title {
+    font-size: 11px !important;
+    line-height: 16px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    color: var(--color-pc-text-2) !important;
+  }
+  .pc-zone-choices .spg-input {
+    box-sizing: border-box !important;
+    min-height: 40px !important;
+    padding: 0 12px !important;
+    font-size: 14px !important;
+    line-height: 38px !important;
+    border-radius: 4px !important;
+    box-shadow: inset 0 0 0 1px var(--color-pc-border) !important;
+  }
+  .pc-zone-choices .spg-input:focus,
+  .pc-zone-choices .spg-input:focus-within {
+    box-shadow: inset 0 0 0 2px var(--color-pc-brand) !important;
+  }
+  /* the chevron and × sit on the field itself: no grey square behind them when pressed, hovered or focused */
+  .pc-zone-choices .sd-editor-button-item,
+  .pc-zone-choices .sd-editor-button-item:hover,
+  .pc-zone-choices .sd-editor-button-item:focus,
+  .pc-zone-choices .sd-editor-button-item--pressed {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  /* a field with a choice it can clear shows the × in place of the chevron, not beside it */
+  .pc-zone-choices
+    .sd-dropdown-action-bar:has(.sd-editor-clean-button:not(.sv-action--hidden))
+    .sd-editor-chevron-button {
+    display: none !important;
+  }
+  .pc-zone-choices .spg-input.sd-input--disabled {
+    opacity: 0.55 !important;
+    box-shadow: inset 0 0 0 1px var(--color-pc-border) !important;
+  }
+  .pc-zone-choices .spg-question__description {
+    margin-top: 4px !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    line-height: 16px !important;
+    color: var(--color-pc-muted) !important;
+  }
+  .pc-zone-choices .sv-modal-footer-action-bar {
+    width: 100% !important;
+  }
+  .pc-zone-choices .sv-modal-footer-action-bar > .sv-action:has(.sv-popup__button--cancel) {
+    margin-inline-end: auto !important;
+  }
+  .pc-zone-choices .pc-zone-choices-unlink {
+    min-width: 0 !important;
+    padding-inline: 12px !important;
+  }
+  .pc-zone-choices .pc-zone-choices-unlink svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
   }
   .pc-preview {
     @apply min-h-0 flex-1 overflow-y-auto border-t border-pc-border-soft;
@@ -3093,6 +3188,371 @@
   .pc-viz-tab-menu {
     @apply -ms-2 me-1 grid size-6 place-items-center rounded-pc-control text-pc-muted hover:bg-pc-surface-soft
       hover:text-pc-text;
+  }
+}
+
+/* ================= Spreadsheet (zones; resources/js/libs/surveyr_sheets grid.js) ================= */
+/* Laid out and coloured like Excel: a formula bar, grey header bars (column letters across the top, row numbers down
+   the reading start, a firmer line where they meet the cells), thin grid lines round every white cell, the column
+   names as a bold row 1, and rows and columns running on past the data. The selection gets a green frame with a fill
+   handle, its headers turn grey with a green edge, and the active cell stays white. Only the rows on screen are drawn,
+   each absolutely placed in a body as tall as the sheet. */
+@layer components {
+  .pc-spreadsheet {
+    @apply relative flex min-h-0 flex-col overflow-hidden bg-pc-surface text-[13px] text-pc-ink;
+    --pc-spreadsheet-rowhead: 3rem;
+    --pc-spreadsheet-line: var(--color-pc-border-soft);
+    --pc-spreadsheet-head-line: var(--color-pc-border);
+    --pc-spreadsheet-head-bg: var(--color-pc-surface-soft);
+  }
+
+  /* the formula bar: the active cell's address, then its value; shown only while the sheet has focus, sliding open and
+     shut (grid.js sets pc-spreadsheet--focused) */
+  .pc-spreadsheet-formula {
+    @apply flex h-0 flex-none items-stretch overflow-hidden border-b-0 bg-pc-surface opacity-0;
+    border-color: var(--pc-spreadsheet-head-line);
+  }
+  .pc-spreadsheet--focused .pc-spreadsheet-formula {
+    @apply h-8 border-b opacity-100;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pc-spreadsheet-formula {
+      transition:
+        height 160ms ease,
+        opacity 160ms ease,
+        border-width 160ms ease;
+    }
+  }
+  .pc-spreadsheet-ref {
+    @apply flex w-32 flex-none items-center justify-center border-e text-xs font-semibold text-pc-text-2 tabular-nums;
+    border-color: var(--pc-spreadsheet-head-line);
+  }
+  .pc-spreadsheet-fx {
+    @apply flex w-9 flex-none items-center justify-center border-e text-xs text-pc-muted;
+    border-color: var(--pc-spreadsheet-line);
+  }
+  .pc-spreadsheet-value {
+    @apply min-w-0 flex-1 bg-transparent px-2 text-[13px] text-pc-ink outline-none;
+  }
+  .pc-spreadsheet-value:focus {
+    box-shadow: inset 0 -2px 0 var(--color-pc-brand);
+  }
+  .pc-spreadsheet-value[aria-invalid="true"] {
+    box-shadow: inset 0 -2px 0 var(--color-pc-danger);
+  }
+
+  /* cells don't take the browser's text selection (a double-click edits, as in a spreadsheet); the editor does */
+  .pc-spreadsheet-scroller {
+    @apply relative min-h-0 flex-1 overflow-auto outline-none select-none;
+    overscroll-behavior: contain;
+    scroll-padding-top: var(--pc-spreadsheet-head-height);
+    scroll-padding-inline-start: var(--pc-spreadsheet-rowhead);
+  }
+  .pc-spreadsheet-head {
+    @apply sticky top-0 z-3;
+    width: calc(var(--pc-spreadsheet-rowhead) + var(--pc-spreadsheet-width));
+  }
+  .pc-spreadsheet-body {
+    @apply relative;
+    width: calc(var(--pc-spreadsheet-rowhead) + var(--pc-spreadsheet-width));
+    contain: layout style;
+  }
+  .pc-spreadsheet-row {
+    @apply flex;
+    height: var(--pc-spreadsheet-row-height);
+    width: calc(var(--pc-spreadsheet-rowhead) + var(--pc-spreadsheet-width));
+  }
+  .pc-spreadsheet-body .pc-spreadsheet-row {
+    @apply absolute inset-x-0 top-0;
+    contain: layout style paint;
+  }
+  .pc-spreadsheet-cell {
+    @apply block flex-none overflow-hidden bg-pc-surface px-1.5 whitespace-nowrap;
+    border-inline-end: 1px solid var(--pc-spreadsheet-line);
+    border-bottom: 1px solid var(--pc-spreadsheet-line);
+    line-height: calc(var(--pc-spreadsheet-row-height) - 1px);
+    text-overflow: clip;
+    cursor: cell;
+  }
+  .pc-spreadsheet-cell.is-number {
+    @apply text-end tabular-nums;
+  }
+  .pc-spreadsheet-cell.is-filler {
+    cursor: default;
+  }
+
+  /* header bars: the column letters and the row numbers, grey, centred, dark grey, firmer lines */
+  .pc-spreadsheet-letters {
+    height: var(--pc-spreadsheet-letter-height);
+  }
+  .pc-spreadsheet-letter,
+  .pc-spreadsheet-rowhead,
+  .pc-spreadsheet-corner {
+    @apply px-0 text-center text-xs text-pc-text-2;
+    background: var(--pc-spreadsheet-head-bg);
+    border-color: var(--pc-spreadsheet-head-line);
+    cursor: default;
+  }
+  .pc-spreadsheet-letter {
+    @apply relative overflow-visible;
+    line-height: calc(var(--pc-spreadsheet-letter-height) - 1px);
+  }
+  .pc-spreadsheet-rowhead,
+  .pc-spreadsheet-corner {
+    @apply sticky start-0 z-2;
+    width: var(--pc-spreadsheet-rowhead);
+  }
+  /* the row number, centred both ways in its cell */
+  .pc-spreadsheet-rowhead {
+    @apply flex items-center justify-center leading-none;
+  }
+  .pc-spreadsheet-corner {
+    @apply p-0;
+  }
+  .pc-spreadsheet-all {
+    @apply block size-full;
+    background: linear-gradient(to top left, var(--color-pc-muted-3) 0 30%, transparent 30%) no-repeat;
+    background-size: 10px 10px;
+    background-position: bottom 3px right 3px;
+  }
+  /* the selection's headers (column letters and row numbers): darker grey with green text */
+  .pc-spreadsheet-letter.is-lit {
+    @apply bg-pc-surface-sunken font-semibold text-pc-brand-ink;
+  }
+  .pc-spreadsheet-row.is-selected .pc-spreadsheet-rowhead {
+    @apply bg-pc-surface-sunken font-semibold text-pc-brand-ink;
+  }
+
+  /* row 1: an ordinary row (it scrolls, edits, copies) whose cells are the column names, bold, with each column's
+     sort and filter marks and its menu */
+  .pc-spreadsheet-colhead {
+    @apply flex items-center gap-1 font-bold;
+  }
+  .pc-spreadsheet-colname {
+    @apply min-w-0 flex-1 truncate;
+  }
+  .pc-spreadsheet-mark {
+    @apply flex-none text-[11px] font-normal text-pc-brand-ink;
+  }
+  .pc-spreadsheet-colmenu {
+    @apply grid size-5 flex-none place-items-center rounded-pc-sm text-[10px] text-pc-muted opacity-0
+      hover:bg-pc-surface-sunken hover:text-pc-ink focus-visible:opacity-100;
+  }
+  .pc-spreadsheet-colhead:hover .pc-spreadsheet-colmenu,
+  .pc-spreadsheet-colhead:has(.pc-spreadsheet-mark) .pc-spreadsheet-colmenu {
+    @apply opacity-100;
+  }
+  .pc-spreadsheet-resize {
+    @apply absolute inset-y-0 -end-1 z-1 w-2;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .pc-spreadsheet-resize:hover {
+    background: linear-gradient(to right, transparent 3px, var(--color-pc-brand) 3px 5px, transparent 5px);
+  }
+
+  /* a frozen first column, with the freeze line after it */
+  .pc-spreadsheet-cell.is-frozen {
+    position: var(--pc-spreadsheet-frozen, static);
+    inset-inline-start: var(--pc-spreadsheet-rowhead);
+    @apply z-1;
+  }
+  .pc-spreadsheet-cell.is-frozen:is(:not(.pc-spreadsheet-letter)) {
+    border-inline-end: 2px solid var(--pc-spreadsheet-head-line);
+  }
+
+  /* the selection: a light fill in a green frame, the active cell white, a fill handle on the corner */
+  .pc-spreadsheet-cell.is-selected {
+    background: color-mix(in oklab, var(--color-pc-brand) 9%, var(--color-pc-surface));
+  }
+  /* the active cell: a thin, soft green frame */
+  .pc-spreadsheet-cell.is-active {
+    @apply bg-pc-surface;
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-pc-brand) 70%, transparent);
+  }
+  /* inside a range (a column, a row, a dragged block) the active cell is shaded like the rest, under one border */
+  .pc-spreadsheet-scroller.has-range .pc-spreadsheet-cell.is-active {
+    background: color-mix(in oklab, var(--color-pc-brand) 9%, var(--color-pc-surface));
+    box-shadow: none;
+  }
+  .pc-spreadsheet-range {
+    @apply pointer-events-none absolute z-1 border border-pc-brand;
+  }
+  .pc-spreadsheet-range.is-filling {
+    @apply border-dashed border-pc-brand-ink;
+  }
+  /* cut cells waiting to be pasted: a moving dashed border, as in a spreadsheet (still, for reduced motion) */
+  .pc-spreadsheet-cut {
+    @apply pointer-events-none absolute z-2;
+    --pc-cut-dash: var(--color-pc-brand-ink);
+    background:
+      linear-gradient(90deg, var(--pc-cut-dash) 50%, transparent 50%) repeat-x top / 8px 1.5px,
+      linear-gradient(90deg, var(--pc-cut-dash) 50%, transparent 50%) repeat-x bottom / 8px 1.5px,
+      linear-gradient(0deg, var(--pc-cut-dash) 50%, transparent 50%) repeat-y left / 1.5px 8px,
+      linear-gradient(0deg, var(--pc-cut-dash) 50%, transparent 50%) repeat-y right / 1.5px 8px;
+    animation: pc-spreadsheet-cut 0.6s linear infinite;
+  }
+  @keyframes pc-spreadsheet-cut {
+    to {
+      background-position: 8px top, -8px bottom, left -8px, right 8px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pc-spreadsheet-cut {
+      animation: none;
+    }
+  }
+  .pc-spreadsheet-handle {
+    @apply absolute z-2 size-[7px] border border-pc-surface bg-pc-brand;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .pc-spreadsheet-cell.is-invalid {
+    @apply bg-pc-danger-row;
+    box-shadow: inset 0 -2px 0 var(--color-pc-danger-line);
+  }
+  .pc-spreadsheet-cell.is-invalid.is-active {
+    box-shadow: inset 0 0 0 2px var(--color-pc-danger-line);
+  }
+
+  /* editing shows at once: a thin green border with a caret, and the address reads "Editing" */
+  .pc-spreadsheet-editor {
+    @apply absolute z-4 border-[1.5px] border-pc-brand bg-pc-surface px-1.5 text-[13px] text-pc-ink outline-none select-text;
+    height: var(--pc-spreadsheet-row-height);
+    box-shadow: 0 1px 3px var(--color-pc-scrim-soft);
+    caret-color: var(--color-pc-brand-ink);
+  }
+  .pc-spreadsheet-ref[data-editing]::after {
+    @apply ms-1.5 rounded-pc-sm bg-pc-brand-soft px-1 text-[10px] font-semibold text-pc-brand-ink;
+    content: attr(data-editing);
+  }
+  .pc-spreadsheet-editor.is-number {
+    @apply text-end;
+  }
+  .pc-spreadsheet-editor[aria-invalid="true"] {
+    @apply border-pc-danger;
+  }
+  .pc-spreadsheet-error {
+    @apply absolute z-4 max-w-64 rounded-pc-sm bg-pc-danger-bg px-2 py-1 text-xs text-pc-danger-ink shadow-sm;
+  }
+
+  /* the column and right-click menus */
+  .pc-spreadsheet-menu {
+    @apply absolute z-20 min-w-52 rounded-pc-sm border border-pc-border-soft bg-pc-surface py-1 shadow-lg;
+  }
+  .pc-spreadsheet-menu-item {
+    @apply flex w-full items-center gap-2.5 px-3 py-1.5 text-start text-[13px] text-pc-text hover:bg-pc-surface-alt
+      focus:bg-pc-surface-alt focus:outline-none;
+  }
+  .pc-spreadsheet-menu-item i {
+    @apply w-4 text-center text-pc-muted;
+  }
+  .pc-spreadsheet-menu-item.is-danger,
+  .pc-spreadsheet-menu-item.is-danger i {
+    @apply text-pc-danger-ink;
+  }
+  .pc-spreadsheet-menu-line {
+    @apply my-1 border-t border-pc-border-faint;
+  }
+  .pc-spreadsheet-menu-form {
+    @apply flex flex-col gap-1.5 px-3 py-2;
+  }
+  .pc-spreadsheet-menu-label {
+    @apply text-xs text-pc-muted;
+  }
+
+  /* the bar along the bottom: sheet tabs, the selection's figures, the row count */
+  /* the frame shares the row-number width with the grid, so the bar's tabs start where the cells do */
+  .pc-spreadsheet-frame {
+    @apply flex min-h-0 flex-1 flex-col;
+    --pc-spreadsheet-rowhead: 3rem;
+  }
+  .pc-spreadsheet-bar {
+    @apply flex h-8 flex-none items-stretch border-t border-pc-border bg-pc-surface-soft text-[13px];
+  }
+  /* the corner under the row numbers: the add-sheet button */
+  .pc-spreadsheet-add {
+    @apply grid flex-none place-items-center text-pc-muted hover:bg-pc-surface-sunken hover:text-pc-ink;
+    width: var(--pc-spreadsheet-rowhead);
+  }
+  .pc-spreadsheet-add-form {
+    @apply contents;
+  }
+  .pc-spreadsheet-tabs {
+    @apply flex min-w-0 flex-1 items-stretch overflow-x-auto;
+  }
+  .pc-spreadsheet-tab {
+    @apply flex items-center px-4 whitespace-nowrap text-pc-text-2 hover:bg-pc-surface-sunken hover:text-pc-ink;
+  }
+  /* the open sheet: white, as Excel shows it */
+  .pc-spreadsheet-tab[aria-current="page"] {
+    @apply gap-1 bg-pc-surface pe-2 font-semibold text-pc-ink hover:bg-pc-surface;
+  }
+  /* the open sheet's name, renamed in place: the field takes the pill's own text, with a thin green line under it */
+  /* a file dragged over the zone page: the drop area covers the sheet */
+  .pc-spreadsheet-frame {
+    @apply relative;
+  }
+  .pc-spreadsheet-drop {
+    @apply pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-pc-sm border-2 border-dashed border-pc-brand;
+    background: color-mix(in oklab, var(--color-pc-brand) 8%, color-mix(in oklab, var(--color-pc-surface) 85%, transparent));
+  }
+  .pc-spreadsheet-drop-label {
+    @apply flex items-center gap-2 rounded-pc-sm bg-pc-surface px-4 py-2.5 text-sm font-semibold text-pc-brand-ink shadow-sm;
+  }
+  .pc-spreadsheet-file {
+    @apply py-1.5;
+  }
+  .pc-spreadsheet-tab-name {
+    @apply cursor-default select-none;
+  }
+  .pc-spreadsheet-tab-input {
+    @apply min-w-12 rounded-pc-xs bg-pc-surface px-1 font-semibold text-pc-ink outline-none;
+    box-shadow: inset 0 -1.5px 0 var(--color-pc-brand);
+  }
+  .pc-spreadsheet-tab-input[aria-invalid="true"] {
+    box-shadow: inset 0 -1.5px 0 var(--color-pc-danger);
+  }
+  /* the open sheet's menu button and its menu, which opens upwards from the bar */
+  .pc-spreadsheet-tab-menu {
+    @apply grid size-5 place-items-center rounded-pc-sm text-[10px] text-pc-muted hover:bg-pc-surface-sunken hover:text-pc-ink;
+  }
+  /* pc-dropdown.js floats it from the arrow (the tabs scroll), flipped upwards as the bar is at the bottom; it takes
+     the menus' own text, not the open tab's semibold */
+  .pc-spreadsheet-tab-dropdown {
+    @apply font-normal;
+  }
+  .pc-spreadsheet-status,
+  .pc-spreadsheet-count {
+    @apply flex flex-none items-center px-3 text-xs text-pc-text-2 tabular-nums;
+  }
+
+  /* the save state, in the bottom bar: a yellow dot while edits wait or save, red when saving gave up, none once saved */
+  .pc-spreadsheet-save {
+    @apply flex flex-none items-center ps-3;
+  }
+  .pc-spreadsheet-save-dot {
+    @apply size-2 rounded-full bg-pc-warning;
+  }
+  .pc-spreadsheet-save[data-state="saved"] .pc-spreadsheet-save-dot {
+    @apply invisible;
+  }
+  .pc-spreadsheet-save[data-state="failed"] .pc-spreadsheet-save-dot {
+    @apply bg-pc-danger;
+  }
+
+  /* phones: narrower row numbers, and touch scrolls instead of dragging out a selection */
+  @media (pointer: coarse) {
+    .pc-spreadsheet,
+    .pc-spreadsheet-frame {
+      --pc-spreadsheet-rowhead: 2.5rem;
+    }
+    .pc-spreadsheet-cell {
+      cursor: default;
+    }
+    .pc-spreadsheet-colmenu {
+      @apply opacity-100;
+    }
   }
 }
 

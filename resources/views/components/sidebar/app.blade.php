@@ -11,6 +11,7 @@
 <div class="pc-nav-section-label">{{ __('Utilities') }}</div>
 <div class="pc-nav-divider"></div>
 <x-sidebar.item route="flags" icon="bookmark" :label="__('Flags')" />
+<x-sidebar.item route="zones" icon="server" :label="__('Zones')" />
 
 {{-- Administration: admins only --}}
 @can('admin')
