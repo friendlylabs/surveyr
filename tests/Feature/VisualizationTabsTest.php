@@ -123,6 +123,29 @@ class VisualizationTabsTest extends TestCase
         $this->assertDatabaseCount('visualization_charts', 0);
     }
 
+    public function test_a_map_keeps_a_choice_question_to_colour_by_and_nothing_else(): void
+    {
+        $content = $this->form->content;
+        $content['pages'][0]['elements'][] = ['type' => 'geolocation', 'name' => 'site', 'title' => 'Water point'];
+        $this->form->update(['content' => $content]);
+        $tab = $this->tab();
+        $store = fn (array $input) => $this->actingAs($this->owner)->postJson(route('forms.visualize.charts.store', [$this->form, $tab]), $input)->assertOk();
+
+        $store(['question' => 'site', 'visual' => 'density', 'colour' => 'source', 'caption' => 'uses']);
+        // not a choice question (nor one that can name a point: long text), an unknown one, and both on a chart that
+        // isn't a map
+        $store(['question' => 'site', 'colour' => 'notes', 'caption' => 'notes']);
+        $store(['question' => 'site', 'colour' => 'missing', 'caption' => 'missing']);
+        $store(['question' => 'uses', 'colour' => 'source', 'caption' => 'source']);
+
+        $rules = $tab->charts()->orderBy('position')->pluck('rules')->all();
+        $this->assertSame(['question' => 'site', 'visual' => 'density', 'sort' => 'form', 'limit' => 0, 'colour' => 'source', 'caption' => 'uses'], $rules[0]);
+        foreach ([1, 2, 3] as $index) {
+            $this->assertArrayNotHasKey('colour', $rules[$index]);
+            $this->assertArrayNotHasKey('caption', $rules[$index]);
+        }
+    }
+
     public function test_an_editor_changes_and_removes_a_chart(): void
     {
         $tab = $this->tab();

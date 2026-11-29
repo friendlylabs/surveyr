@@ -8,7 +8,9 @@ namespace App\Support\Analytics;
  * A Visualize chart's rules: cleaned against the form's questions when the chart is saved (clean()), and applied to its
  * summary when the page is drawn (present()): the visual it opens with, the order of its rows and how many it shows.
  *
- *   question chart: {question, visual, sort: form|desc|asc|label, limit: 0 (all) .. MAX_LIMIT}
+ *   question chart: {question, visual, sort: form|desc|asc|label, limit: 0 (all) .. MAX_LIMIT, colour?, caption?}:
+ *                   for a location question's map, colour names a choice question whose answers colour the shapes and
+ *                   caption one whose answer names each shape (a school's name, say)
  *   grouped chart:  {label, mode: numbers|split, series: [{question, aggregate}] (numbers), split (split), visual, sort,
  *                    limit}: per answer of the label question, number questions summed, averaged, counted, or their
  *                    smallest / largest (numbers), or the answers of a second choice question counted (split)
@@ -143,11 +145,17 @@ class ChartRules
      *
      * @param  array<string, mixed>  $input
      * @param  list<Question>  $questions
-     * @return array{question: string, visual: ?string, sort: string, limit: int}|null
+     * @return array{question: string, visual: ?string, sort: string, limit: int, colour?: string, caption?: string}|null
      */
     public static function clean(array $input, array $questions): ?array
     {
         $question = collect($questions)->first(fn (Question $question) => $question->name() === ($input['question'] ?? null));
+        $colour = $question?->kind === 'location'
+            ? collect($questions)->first(fn (Question $other) => $other->name() === ($input['colour'] ?? null) && in_array($other->kind, self::SPLIT_KINDS, true))
+            : null;
+        $caption = $question?->kind === 'location'
+            ? collect($questions)->first(fn (Question $other) => $other->name() === ($input['caption'] ?? null) && self::labels($other))
+            : null;
         if (! $question || $question->kind === 'text') {
             return null;
         }
@@ -160,6 +168,8 @@ class ChartRules
             'visual' => is_string($visual) && in_array($visual, $question->visuals(), true) ? $visual : null,
             'sort' => in_array($input['sort'] ?? null, self::SORTS, true) ? $input['sort'] : 'form',
             'limit' => max(0, min(self::MAX_LIMIT, $limit)),
+            ...($colour ? ['colour' => $colour->name()] : []),
+            ...($caption ? ['caption' => $caption->name()] : []),
         ];
     }
 

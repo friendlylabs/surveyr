@@ -185,7 +185,7 @@
   }
 }
 
-/* Chart series: the categorical order (resources/js/charts.js, libs/surveyr_analytics), checked for colour-blind
+/* Chart series: the categorical order (resources/js/charts/index.js, resources/js/libs/surveyr_analytics), checked for colour-blind
    separation in both themes (dataviz validator, adjacent pairs). Assign in order; never cycle past 8. Slots 1-3 sit
    under 3:1 on white, so charts carrying them always show labels or a table. Static: emitted whether or not a class
    uses them, as charts read them from JS. */
@@ -2849,7 +2849,7 @@
   .pc-viz > :is(.pc-viz-scope, .pc-empty) {
     column-span: all;
   }
-  /* Dealt into columns (resources/js/visualize.js): equal-width columns side by side, all as tall as the tallest;
+  /* Dealt into columns (resources/js/visualize/index.js): equal-width columns side by side, all as tall as the tallest;
      in an evened column (pc-viz-column-even) the cards share the spare room, their bodies pushed to the bottom so the
      charts line up along it. */
   .pc-viz.pc-viz-packed {
@@ -2924,6 +2924,83 @@
   }
   .pc-viz-chart {
     @apply min-w-0;
+  }
+  /* A location chart's map (resources/js/visualize/map-draw.js, Leaflet): a fixed height so the columns pack before
+     it's drawn; the legend of the colour question under it; Leaflet's own controls in the app's look. */
+  .pc-viz-map-pane {
+    @apply mb-4 flex flex-col gap-2;
+  }
+  .pc-viz-map {
+    @apply relative z-0 h-80 overflow-hidden rounded border border-pc-border-soft bg-pc-bg;
+  }
+  /* Admin settings' map preview (resources/js/admin/map-preview.js) */
+  .pc-map-preview {
+    @apply relative z-0 h-64 overflow-hidden rounded border border-pc-border-soft bg-pc-bg;
+  }
+  /* in an evened column the map takes the card's spare room, rather than its body being pushed down under a gap */
+  .pc-viz-card > .pc-viz-head + .pc-viz-map-pane {
+    @apply mt-0 grow;
+  }
+  .pc-viz-map-pane > .pc-viz-map {
+    @apply h-auto min-h-80 grow;
+  }
+  .pc-viz-legend {
+    @apply m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-xs text-pc-text-2;
+  }
+  .pc-viz-legend li {
+    @apply inline-flex items-center gap-1.5;
+  }
+  .pc-viz-legend-swatch {
+    @apply inline-block size-2.5 rounded-full;
+  }
+  .pc-viz-map .leaflet-container {
+    @apply font-sans;
+  }
+  .pc-viz-map .leaflet-bar {
+    @apply overflow-hidden rounded border-pc-border shadow-none;
+  }
+  .pc-viz-map .leaflet-bar a {
+    @apply border-pc-border-soft bg-pc-sheet text-pc-ink;
+  }
+  .pc-viz-map .leaflet-bar a:hover {
+    @apply bg-pc-surface-alt;
+  }
+  .pc-viz-map-reset {
+    @apply cursor-pointer rounded border border-pc-border bg-pc-sheet px-2.5 py-1 text-xs font-medium text-pc-ink hover:bg-pc-surface-alt;
+  }
+  .pc-viz-map-scale {
+    @apply flex items-center gap-1 rounded border border-pc-border bg-pc-sheet px-2 py-1 text-[11px] text-pc-muted;
+  }
+  .pc-viz-map-scale i {
+    @apply inline-block h-2.5 w-4;
+  }
+  .pc-viz-map .leaflet-popup-content-wrapper,
+  .pc-viz-map .leaflet-popup-tip {
+    @apply rounded bg-pc-sheet text-pc-ink shadow-md;
+  }
+  .pc-viz-map .leaflet-popup-content {
+    @apply m-2.5 text-xs leading-relaxed;
+  }
+  .pc-viz-map-popup-title {
+    @apply text-sm font-semibold text-pc-brand-ink;
+  }
+  .pc-viz-map-popup-meta {
+    @apply text-pc-muted;
+  }
+  .pc-viz-map-popup-ref {
+    @apply text-xs font-medium text-pc-brand-ink;
+  }
+  .pc-viz-map .leaflet-tooltip.pc-viz-map-tooltip {
+    @apply rounded border-pc-border bg-pc-sheet px-2 py-1 text-xs font-medium text-pc-ink shadow-sm;
+  }
+  .pc-viz-map .leaflet-tooltip-top.pc-viz-map-tooltip::before {
+    @apply border-t-pc-sheet;
+  }
+  .pc-viz-map .leaflet-container .leaflet-control-attribution {
+    @apply bg-pc-sheet/80 text-[10px] text-pc-muted;
+  }
+  .pc-viz-map .leaflet-control-attribution a {
+    @apply text-inherit underline;
   }
   /* ApexCharts reserves 15px under every chart for a legend; these keep theirs inside the drawing */
   .pc-viz-chart .apexcharts-canvas {
@@ -3087,7 +3164,7 @@
     padding: 0 0 4mm;
   }
 
-  /* Visualize: rows of two cards (resources/js/visualize.js lays them out before printing), each row a plain block
+  /* Visualize: rows of two cards (resources/js/visualize/index.js lays them out before printing), each row a plain block
      kept on one page, as grids and columns break pages unreliably; without the script, one card per row. A tall table
      may split, its head repeated on the next page. */
   .pc-viz {

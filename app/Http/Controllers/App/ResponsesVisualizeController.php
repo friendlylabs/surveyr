@@ -24,7 +24,7 @@ use Illuminate\View\View;
  * Visualize: tabs of charts the form's editors build (VisualizationTabsController, VisualizationChartsController), each
  * chart summarising one question over the responses the responses table lists (the same view, filters, search and
  * archived state, from the query string). A form starts with one empty tab, Default. The server counts
- * (App\Support\Analytics); the page draws the open tab's charts through the headless engine (libs/surveyr_analytics)
+ * (App\Support\Analytics); the page draws the open tab's charts through the headless engine (resources/js/libs/surveyr_analytics)
  * and ApexCharts, with a data table beside every chart. A choice question's Other texts come a page at a time
  * (answers()).
  */
@@ -48,6 +48,10 @@ class ResponsesVisualizeController extends Controller
         }
         $this->tab = $this->tabs->firstWhere('hash', $request->query('tab')) ?? $this->tabs->first();
         $this->canEdit = Gate::allows('update', $form);
+        // a map's pin opens its response in the side panel, as on the responses table: flag and archive it there too
+        $this->canArchive = Gate::allows('archiveResponses', $form);
+        $this->flagGroup = $form->flagGroup;
+        $this->canFlag = $this->flagGroup && $this->canArchive;
         $this->chartable = ChartRules::chartable($questions);
         $this->groupable = ChartRules::groupable($questions);
         $this->questionVisuals = collect($questions)->mapWithKeys(fn (Question $question) => [$question->name() => $question->visuals()])->all();

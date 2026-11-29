@@ -1,5 +1,5 @@
 {{--
-    A chart (ApexCharts, resources/js/charts.js), drawn on the app's look and redrawn with light / dark mode. Pass the
+    A chart (ApexCharts, resources/js/charts/index.js), drawn on the app's look and redrawn with light / dark mode. Pass the
     ApexCharts options; colours, font, grid and the toolbar default to the app's, so usually only the type, series and
     axes are needed:
       <x-chart :label="__('Daily responses')" :height="288" :options="['chart' => ['type' => 'area'], 'series' => [...], 'xaxis' => [...]]" />
@@ -10,7 +10,7 @@
 
 @once
     @push('head')
-        @vite('resources/js/charts.js')
+        @vite('resources/js/charts/index.js')
     @endpush
 @endonce
 

@@ -2,11 +2,12 @@
     A chart's fields, shared by the add and update panels ($prefix keeps their ids apart). The kind of chart first (soft
     chips), then its fields: the question it charts, its title, the visual, and last the rules that grow:
       question: the question, the title and the visual it opens with (the list follows the question). Free-text
-                questions aren't offered: there's nothing to chart in them.
+                questions aren't offered: there's nothing to chart in them. A location question's map can be
+                coloured by a choice question and labelled by another (shown only for one).
       grouped:  the question whose answers group the responses (choices, ratings, yes / no or short text such as a
                 school's name), the title and visual, then either number questions worked out per group (each with sum,
                 average, count, smallest or largest) or a choice question split into its answers. Every group shows.
-    The other kind's fields sit in a disabled fieldset, so they aren't posted. resources/js/visualize.js runs the
+    The other kind's fields sit in a disabled fieldset, so they aren't posted. resources/js/visualize/index.js runs the
     chips, the number rows and the visual lists.
 --}}
 @php($aggregates = ['sum' => __('Total'), 'avg' => __('Average'), 'count' => __('Count'), 'min' => __('Smallest'), 'max' => __('Largest')])
@@ -28,6 +29,10 @@
             <option value="">{{ __('Default') }}</option>
         </select>
         <div id="{{ $prefix }}VisualError" class="pc-field-error" hidden></div>
+    </div>
+    <div class="flex flex-col gap-4" data-viz-chart-map hidden>
+        <x-form.select :id="$prefix.'Caption'" name="caption" :label="__('Label by')" :options="$groupable['labels']" :placeholder="__('No label')" :hint="__('Each point is named by this answer, e.g. the school\'s name.')" />
+        <x-form.select :id="$prefix.'Colour'" name="colour" :label="__('Colour by')" :options="$groupable['splits']" :placeholder="__('One colour')" :hint="__('Each answer of this question gets its own colour on the map.')" />
     </div>
 </fieldset>
 

@@ -464,6 +464,101 @@ class ResponsesVisualizeTest extends TestCase
             ->assertDontSee('AAAA');
     }
 
+    public function test_recordings_are_counted_as_files_with_older_data_urls(): void
+    {
+        $content = $this->form->content;
+        $content['pages'][0]['elements'][] = ['type' => 'microphone', 'name' => 'story', 'title' => 'Story'];
+        $this->form->update(['content' => $content]);
+        $this->respond(['story' => [['name' => 'story.webm', 'type' => 'audio/webm', 'content' => 'upload:abc', 'duration' => 12.5]]]);
+        $this->respond(['story' => 'data:audio/webm;base64,AAAA']);
+        $this->respond([]);
+
+        $summary = $this->summaries()['story'];
+
+        $this->assertSame([2, 2], [$summary['answered'], $summary['files']]);
+        $this->assertSame(['WEBM' => 2], $this->counts($summary));
+    }
+
+    /** Adds a Geo Location question (site) to the form. */
+    private function withLocation(): void
+    {
+        $content = $this->form->content;
+        $content['pages'][0]['elements'][] = ['type' => 'geolocation', 'name' => 'site', 'title' => 'Water point', 'mode' => 'multigeometry', 'defaultZoom' => 15];
+        $this->form->update(['content' => $content]);
+    }
+
+    public function test_locations_are_mapped_with_their_responses_and_counted(): void
+    {
+        $this->withLocation();
+        $first = $this->respond(['site' => ['type' => 'Point', 'coordinates' => [39.2083, -6.7924], 'properties' => ['accuracy' => 8]]]);
+        $second = $this->respond(['site' => ['type' => 'GeometryCollection', 'geometries' => [
+            ['type' => 'LineString', 'coordinates' => [[39.2, -6.79], [39.21, -6.8]], 'properties' => ['length' => 1540]],
+            ['type' => 'Polygon', 'coordinates' => [[[39.2, -6.79], [39.21, -6.79], [39.21, -6.8], [39.2, -6.79]]], 'properties' => ['shapeType' => 'polygon', 'area' => 23500]],
+            ['type' => 'Point', 'coordinates' => [39.2, -6.79], 'properties' => ['shapeType' => 'circle', 'radius' => 10]],
+        ]]]);
+        // unreadable: a point without coordinates
+        $this->respond(['site' => ['type' => 'Point']]);
+        $this->respond([]);
+
+        $summary = $this->summaries()['site'];
+
+        $this->assertSame(['location', ['map', 'density', 'table']], [$summary['kind'], $summary['visuals']]);
+        $this->assertSame([2, 1, 4], [$summary['answered'], $summary['unreadable'], $summary['total']]);
+        $this->assertSame([4, 1, 1540.0], [$summary['shapes'], $summary['points'], $summary['length']]);
+        $this->assertEqualsWithDelta(23500 + M_PI * 100, $summary['area'], 0.1);
+        $this->assertSame([$first->hash, 'RSP-'.$first->number], [$summary['features'][0]['response'], $summary['features'][0]['reference']]);
+        $this->assertCount(4, $summary['features']);
+        // the table lists the newest first; the map opens on the question's own zoom when there's nothing to fit
+        $this->assertSame($second->hash, $summary['latest'][0]['response']);
+        $this->assertSame(15, $summary['map']['zoom']);
+
+        $this->visualize()->assertOk()->assertSee('data-viz-map', false)->assertSee('-6.792400, 39.208300 (±8 m)')
+            ->assertSee(route('forms.responses', [$this->form, 'response' => $second->hash]), false);
+    }
+
+    public function test_a_map_can_be_coloured_by_a_choice_question(): void
+    {
+        $this->withLocation();
+        $point = fn (float $lng) => ['type' => 'Point', 'coordinates' => [$lng, -6.79]];
+        $this->respond(['site' => $point(39.1), 'source' => 'bh']);
+        $this->respond(['site' => $point(39.2), 'source' => 'bh']);
+        $this->respond(['site' => $point(39.3), 'source' => 'rv']);
+        $this->respond(['site' => $point(39.4)]);
+
+        $tab = VisualizationTab::factory()->of($this->form)->create(['name' => 'Map']);
+        VisualizationChart::factory()->on($tab)->question('site', ['colour' => 'source'])->create();
+
+        $summary = $this->visualize(['tab' => $tab->hash])->assertOk()->viewData('summaries')[0];
+
+        $this->assertSame(['name' => 'source', 'title' => 'Water source'], $summary['colourBy']);
+        $this->assertSame([['label' => 'Borehole', 'count' => 2, 'special' => null], ['label' => 'River', 'count' => 1, 'special' => null], ['label' => 'No answer', 'count' => 1, 'special' => 'none']], $summary['colours']);
+        $this->assertSame(['Borehole', 'Borehole', 'River', null], array_column($summary['features'], 'colour'));
+    }
+
+    public function test_a_map_names_its_points_by_a_question_and_opens_them_in_the_side_panel(): void
+    {
+        $this->withLocation();
+        $kongwa = $this->respond(['site' => ['type' => 'Point', 'coordinates' => [36.41, -6.2]], 'village' => 'Kongwa Primary', 'source' => 'bh']);
+        $this->respond(['site' => ['type' => 'Point', 'coordinates' => [35.31, -5.95]], 'source' => 'rv']);
+
+        $tab = VisualizationTab::factory()->of($this->form)->create(['name' => 'Schools']);
+        VisualizationChart::factory()->on($tab)->question('site', ['caption' => 'village', 'visual' => 'table'])->create();
+        // a choice question names a point by its choice's text
+        VisualizationChart::factory()->on($tab)->question('site', ['caption' => 'source'])->create(['position' => 1]);
+
+        $page = $this->visualize(['tab' => $tab->hash])->assertOk();
+        [$byVillage, $bySource] = $page->viewData('summaries');
+
+        $this->assertSame(['name' => 'village', 'title' => 'Village'], $byVillage['captionBy']);
+        $this->assertSame(['Kongwa Primary', null], array_column($byVillage['features'], 'caption'));
+        $this->assertSame(['Borehole', 'River'], array_column($bySource['features'], 'caption'));
+        // the table names each location, and its reference opens the response in the side panel on this page
+        $page->assertSeeInOrder(['Village', 'Kongwa Primary'])
+            ->assertSee('data-pc-response-open="'.$kongwa->hash.'"', false)
+            ->assertSee('id="responsePanel"', false)
+            ->assertSee('id="responsesConfig"', false);
+    }
+
     public function test_questions_it_cannot_break_down_are_only_counted(): void
     {
         $this->respond(['members' => [['age' => 3]]]);

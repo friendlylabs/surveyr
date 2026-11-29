@@ -9,6 +9,7 @@ use App\Support\Analytics\Summaries\BooleanSummary;
 use App\Support\Analytics\Summaries\ChoiceSummary;
 use App\Support\Analytics\Summaries\FileSummary;
 use App\Support\Analytics\Summaries\GroupedSummary;
+use App\Support\Analytics\Summaries\LocationSummary;
 use App\Support\Analytics\Summaries\MatrixSummary;
 use App\Support\Analytics\Summaries\NumberSummary;
 use App\Support\Analytics\Summaries\RankingSummary;
@@ -49,6 +50,7 @@ class Analytics
         'matrix' => MatrixSummary::class,
         'file' => FileSummary::class,
         'signature' => SignatureSummary::class,
+        'location' => LocationSummary::class,
         'unsupported' => UnsupportedSummary::class,
     ];
 
@@ -81,8 +83,11 @@ class Analytics
                         $rules['split'] ? $all[$rules['split']] : null,
                     );
                 }
-            } elseif (is_string($name = $chart->rules['question'] ?? null) && $byName->has($name) && ! $summaries->has('question:'.$name)) {
-                $summaries['question:'.$name] = self::summary($byName[$name]);
+            } elseif (is_string($name = $chart->rules['question'] ?? null) && $byName->has($name) && ! $summaries->has(self::summaryKey($chart->rules))) {
+                $isMap = $byName[$name]->kind === 'location';
+                $summaries[self::summaryKey($chart->rules)] = $isMap
+                    ? new LocationSummary($byName[$name], $byName->get($chart->rules['colour'] ?? ''), $all->get($chart->rules['caption'] ?? ''))
+                    : self::summary($byName[$name]);
             }
         }
 
@@ -104,8 +109,8 @@ class Analytics
             $question = $chart->rules['question'] ?? null;
             $summary = match (true) {
                 $chart->kind === 'grouped' && isset($counted['grouped:'.$chart->hash]) => [...$counted['grouped:'.$chart->hash], 'title' => self::groupedTitle($chart->rules, $all)],
-                $chart->kind !== 'grouped' && isset($counted['question:'.$question]) => ChartRules::present($counted['question:'.$question], $chart->rules),
-                default => self::withHeights(['kind' => 'missing', 'visuals' => ['stats'], 'title' => (string) ($question ?? $chart->rules['label'] ?? ''), 'type' => '', 'total' => 0, 'answered' => 0, 'skipped' => 0, 'unreadable' => 0, 'percent' => 0.0]),
+                $chart->kind !== 'grouped' && isset($counted[self::summaryKey($chart->rules)]) => ChartRules::present($counted[self::summaryKey($chart->rules)], $chart->rules),
+                default => self::missing((string) ($question ?? $chart->rules['label'] ?? '')),
             };
 
             return [
@@ -115,6 +120,29 @@ class Analytics
                 'title' => $chart->title ?: $summary['title'],
             ];
         })->values()->all();
+    }
+
+    /**
+     * Where a question chart's summary is kept: by its question, and for a map by the questions colouring and
+     * captioning it too (charts showing the same question the same way share one summary).
+     *
+     * @param  array<string, mixed>  $rules
+     */
+    private static function summaryKey(array $rules): string
+    {
+        $part = fn (string $rule) => is_string($rules[$rule] ?? null) && $rules[$rule] !== '' ? "|{$rule}:{$rules[$rule]}" : '';
+
+        return 'question:'.($rules['question'] ?? '').$part('colour').$part('caption');
+    }
+
+    /**
+     * The card of a chart that can't be drawn: its questions are gone from the form, or can no longer be used.
+     *
+     * @return array<string, mixed>
+     */
+    public static function missing(string $title): array
+    {
+        return self::withHeights(['kind' => 'missing', 'visuals' => ['stats'], 'title' => $title, 'type' => '', 'total' => 0, 'answered' => 0, 'skipped' => 0, 'unreadable' => 0, 'percent' => 0.0]);
     }
 
     /**

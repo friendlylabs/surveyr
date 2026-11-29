@@ -2,7 +2,7 @@
     One chart's card: its title and how many answered, the visual switch (icon buttons; only those its kind allows, the
     chart's own first; switching isn't saved), a PNG download, and for editors a menu to edit or remove the chart;
     then the kind's body. $summary comes from App\Support\Analytics, named by the chart's hash.
-    Panes: data-viz-pane="chart" holds the chart (drawn by resources/js/visualize.js), data-viz-pane="table" its
+    Panes: data-viz-pane="chart" holds the chart (drawn by resources/js/visualize/index.js), data-viz-pane="table" its
     data, shown with the table or heat visual and kept for screen readers otherwise.
 --}}
 @php
@@ -10,12 +10,12 @@
     $chart = $charts->firstWhere('hash', $name);
     $visual = $summary['visuals'][0];
     $charted = in_array($summary['kind'], ['choice', 'choices', 'boolean', 'rating', 'nps', 'number', 'ranking', 'matrix', 'grouped'], true);
-    $icons = ['bar' => 'chart-bar', 'line' => 'chart-line', 'donut' => 'chart-pie', 'nps' => 'gauge', 'stacked' => 'chart-simple-horizontal', 'stacked100' => 'percent', 'table' => 'table', 'heat' => 'table-cells'];
-    $labels = ['bar' => __('Bars'), 'line' => __('Line'), 'donut' => __('Donut'), 'nps' => __('Net Promoter Score'), 'stacked' => __('Stacked bars'), 'stacked100' => __('100% stacked bars'), 'table' => __('Table'), 'heat' => __('Heat table')];
+    $icons = ['map' => 'map', 'density' => 'table-cells-large', 'bar' => 'chart-bar', 'line' => 'chart-line', 'donut' => 'chart-pie', 'nps' => 'gauge', 'stacked' => 'chart-simple-horizontal', 'stacked100' => 'percent', 'table' => 'table', 'heat' => 'table-cells'];
+    $labels = ['map' => __('Map'), 'density' => __('Density'), 'bar' => __('Bars'), 'line' => __('Line'), 'donut' => __('Donut'), 'nps' => __('Net Promoter Score'), 'stacked' => __('Stacked bars'), 'stacked100' => __('100% stacked bars'), 'table' => __('Table'), 'heat' => __('Heat table')];
     // the edit form's fields: a question chart's, or a grouped chart's
     $fields = $chart?->kind === 'grouped'
         ? ['kind' => 'grouped', ...array_intersect_key($chart->rules, array_flip(['label', 'mode', 'series', 'split', 'visual', 'sort', 'limit'])), 'title' => $chart->title ?? '']
-        : ['kind' => 'question', 'question' => $chart?->rules['question'] ?? '', 'visual' => $chart?->rules['visual'] ?? '', 'sort' => $chart?->rules['sort'] ?? 'form', 'limit' => $chart?->rules['limit'] ?? 0, 'title' => $chart?->title ?? ''];
+        : ['kind' => 'question', 'question' => $chart?->rules['question'] ?? '', 'visual' => $chart?->rules['visual'] ?? '', 'sort' => $chart?->rules['sort'] ?? 'form', 'limit' => $chart?->rules['limit'] ?? 0, 'colour' => $chart?->rules['colour'] ?? '', 'caption' => $chart?->rules['caption'] ?? '', 'title' => $chart?->title ?? ''];
     $titleId = 'vizTitle'.$loop->index;
 @endphp
 
@@ -90,6 +90,7 @@
         'ranking' => 'ranking',
         'matrix' => 'matrix',
         'file' => 'files',
+        'location' => 'location',
         'missing' => 'missing',
         'grouped' => 'grouped',
         default => 'count',

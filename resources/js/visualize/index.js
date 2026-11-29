@@ -1,8 +1,8 @@
 /**
- * Visualize (app/responses/visualize), bundled with its engine (libs/surveyr_analytics) and the app's charts
- * (charts.js, window.pcCharts): draws the open tab's cards from #visualizeConfig. The engine keeps the visual each
+ * Visualize (app/responses/visualize), bundled with its engine (resources/js/libs/surveyr_analytics) and the app's charts
+ * (charts/index.js, window.pcCharts): draws the open tab's cards from #visualizeConfig. The engine keeps the visual each
  * chart shows (a viewer's switch, not saved); this script follows it: the chart pane or the table pane and the pressed
- * visual button. In the add / edit chart forms, the visuals offered follow the question picked.
+ * visual button. The add / edit chart panels are charts/form.js's.
  * Other texts page through ResponsesVisualizeController@answers; a chart downloads as a PNG. Printing (the Print
  * button, or the browser's own) lays the cards out in rows of two in the tab's order and redraws every chart at half
  * the printed page's width first, then puts the columns back (app.css @media print colours and breaks the pages).
@@ -13,154 +13,44 @@
  * the charts line up along the bottom; a gap bigger than that is left, rather than cards turning into empty boxes.
  * A line across many points (more than WIDE_POINTS) is drawn wide: a row of its own with one column beside it (2:1
  * with three columns, 1:1 with two), the charts after it stacked in that column until they reach its height.
+ *
+ * Tabs switch in place (switchTab): the next tab's board, bar and config are fetched and swapped in, without a reload.
  */
-import "./charts.js";
-import { createAnalytics } from "../../libs/surveyr_analytics/src/index.js";
+import "../charts/index.js";
+import { chartForms } from "../charts/form.js";
+import { downloadCard, paintCard } from "../charts/cards.js";
+import { createAnalytics } from "../libs/surveyr_analytics/src/index.js";
+import { mapCards } from "./map.js";
 
 /** Sets the page up; does nothing on a page without #visualizeConfig. */
 function visualize() {
   const configEl = document.getElementById("visualizeConfig");
   if (!configEl) return;
 
-  const config = JSON.parse(configEl.textContent);
+  // the open tab's state: read again when another tab is switched to in place (switchTab)
+  let config = JSON.parse(configEl.textContent);
   const root = document.documentElement;
-  const analytics = createAnalytics({
-    summaries: config.summaries,
-    strings: config.strings,
-    locale: root.lang,
-    rtl: root.dir === "rtl",
-  });
-  const cards = new Map([...document.querySelectorAll("[data-viz-card]")].map((card) => [card.dataset.vizCard, card]));
-  const board = document.querySelector(".pc-viz");
+  let analytics = engine(config);
+  let cards = cardsOnPage();
+  let board = document.querySelector(".pc-viz");
 
-  /** Options for a select: [value, text] pairs, `chosen` selected. */
-  function options(select, pairs, chosen = "") {
-    select.replaceChildren(...pairs.map(([value, text]) => {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = text;
-      option.selected = value === chosen;
-      return option;
-    }));
-  }
-
-  /** A visual's name, as the page's strings give it. */
-  const visualName = (visual) => config.strings.visuals[visual] || visual;
-
-  /** The question chart's "Show as": the default, then the visuals the picked question can take. */
-  function fillVisuals(form, chosen = "") {
-    const question = form.querySelector("[data-viz-chart-question]")?.value;
-    const select = form.querySelector("[data-viz-chart-visual]");
-    if (select) options(select, ["", ...(config.questionVisuals[question] || [])].map((visual) => [visual, visualName(visual)]), chosen);
-  }
-
-  /** The grouped chart's "Show as": what its mode and number of series allow (ChartRules::groupedVisuals). */
-  function fillGroupedVisuals(form, chosen = "") {
-    const select = form.querySelector("[data-viz-grouped-visual]");
-    if (!select) return;
-    const split = form.querySelector('[data-viz-chart-mode][value="split"]').checked;
-    const rows = form.querySelectorAll("[data-viz-series-item]").length;
-    const allowed = config.groupedVisuals[split ? "split" : rows > 1 ? "multi" : "single"];
-    options(select, allowed.map((visual) => [visual, visualName(visual)]), allowed.includes(chosen) ? chosen : allowed[0]);
-  }
-
-  /** Numbers the series rows' fields (series[0][question], ...) and caps them at the most a chart takes. */
-  function numberSeries(form) {
-    const rows = [...form.querySelectorAll("[data-viz-series-item]")];
-    rows.forEach((row, index) => {
-      row.querySelector("[data-viz-series-question]").name = `series[${index}][question]`;
-      row.querySelector("[data-viz-series-aggregate]").name = `series[${index}][aggregate]`;
-      row.querySelector("[data-viz-series-remove]").hidden = rows.length < 2;
-    });
-    form.querySelector("[data-viz-series-add]").hidden = rows.length >= config.maxSeries;
-  }
-
-  /** Adds a number row, filled with `series` when given. */
-  function addSeries(form, series = {}) {
-    const row = form.querySelector("[data-viz-series-row]").content.firstElementChild.cloneNode(true);
-    row.querySelector("[data-viz-series-question]").value = series.question || "";
-    row.querySelector("[data-viz-series-aggregate]").value = series.aggregate || "sum";
-    form.querySelector("[data-viz-series]").append(row);
-    numberSeries(form);
-  }
-
-  /** Shows one kind's fields and one mode's, disabling the others so they aren't posted; the chips mark the choice. */
-  function syncKind(form) {
-    form.querySelectorAll("[data-viz-chart-kind], [data-viz-chart-mode]").forEach((radio) => radio.closest(".pc-tab")?.classList.toggle("pc-tab-active", radio.checked));
-    const kind = form.querySelector("[data-viz-chart-kind]:checked")?.value || "question";
-    form.querySelectorAll("[data-viz-kind]").forEach((fieldset) => {
-      const on = fieldset.dataset.vizKind === kind;
-      fieldset.hidden = !on;
-      fieldset.disabled = !on;
-    });
-    const mode = form.querySelector("[data-viz-chart-mode]:checked")?.value || "numbers";
-    form.querySelectorAll("[data-viz-mode]").forEach((block) => {
-      const on = block.dataset.vizMode === mode;
-      block.hidden = !on;
-      block.querySelectorAll("select, input").forEach((field) => (field.disabled = !on));
+  /** The analytics engine over a tab's summaries. */
+  function engine(settings) {
+    return createAnalytics({
+      summaries: settings.summaries,
+      strings: settings.strings,
+      locale: root.lang,
+      rtl: root.dir === "rtl",
     });
   }
 
-  /** Puts the form back to a chart's fields (or empty, for a new chart). */
-  function fillChart(form, fields = {}) {
-    form.reset();
-    window.clearFormErrors?.(form);
-    const kind = fields.kind || "question";
-    form.querySelector(`[data-viz-chart-kind][value="${kind}"]`).checked = true;
-    form.querySelector(`[data-viz-chart-mode][value="${fields.mode || "numbers"}"]`).checked = true;
-    form.querySelector("[data-viz-series]").replaceChildren();
-    (fields.series?.length ? fields.series : [{}]).forEach((series) => addSeries(form, series));
-    const own = form.querySelector(`[data-viz-kind="${kind}"]`);
-    if (kind === "grouped") {
-      form.querySelector('[name="label"]').value = fields.label || "";
-      form.querySelector('[name="split"]').value = fields.split || "";
-    } else {
-      form.querySelector('[name="question"]').value = fields.question || "";
-    }
-    own.querySelector('[name="title"]').value = fields.title || "";
-    syncKind(form);
-    fillVisuals(form, kind === "question" ? fields.visual || "" : "");
-    fillGroupedVisuals(form, kind === "grouped" ? fields.visual || "" : "");
+  /** The cards on the page, by chart. */
+  function cardsOnPage() {
+    return new Map([...document.querySelectorAll("[data-viz-card]")].map((card) => [card.dataset.vizCard, card]));
   }
 
-  document.querySelectorAll("[data-viz-chart-form]").forEach((modal) => {
-    const form = modal.querySelector("form");
-    if (!form) return;
-    form.addEventListener("change", (event) => {
-      if (event.target.matches("[data-viz-chart-question]")) fillVisuals(form);
-      if (event.target.matches("[data-viz-chart-kind], [data-viz-chart-mode]")) {
-        syncKind(form);
-        fillGroupedVisuals(form, form.querySelector("[data-viz-grouped-visual]").value);
-      }
-    });
-    form.addEventListener("click", (event) => {
-      if (event.target.closest("[data-viz-series-add]")) {
-        addSeries(form);
-        fillGroupedVisuals(form, form.querySelector("[data-viz-grouped-visual]").value);
-      }
-      const remove = event.target.closest("[data-viz-series-remove]");
-      if (remove) {
-        remove.closest("[data-viz-series-item]").remove();
-        numberSeries(form);
-        fillGroupedVisuals(form, form.querySelector("[data-viz-grouped-visual]").value);
-      }
-    });
-    // the add panel opens empty each time
-    if (modal.hasAttribute("data-viz-chart-new")) modal.addEventListener("pc:open", () => fillChart(form));
-    fillChart(form);
-  });
-
-  // a card's Edit: the edit panel posts to that chart, filled with its fields
-  document.addEventListener("click", (event) => {
-    const trigger = event.target.closest("[data-viz-chart-edit]");
-    const panel = document.getElementById("updateChart");
-    const form = panel?.querySelector("form");
-    if (!trigger || !form) return;
-    const payload = JSON.parse(trigger.dataset.vizPayload || "{}");
-    form.action = payload.action;
-    fillChart(form, payload.fields || {});
-    window.pcOffcanvas?.open("updateChart");
-  });
+  // the add / edit chart panels
+  chartForms(config);
 
   /** Narrowest a column gets, and the gap between columns and cards (app.css .pc-viz-column). */
   const COLUMN_MIN = 420;
@@ -274,15 +164,7 @@ function visualize() {
       board.append(row);
     }
 
-    shown.forEach((card) => {
-      const options = analytics.chart(card.dataset.vizCard, null, { width: PRINT_CHART_WIDTH });
-      const holder = card.querySelector('[data-viz-pane="chart"] [data-pc-chart]');
-      if (!options || !holder) return;
-      const printed = { ...options, chart: { ...options.chart, width: PRINT_CHART_WIDTH } };
-      // a legend beside the chart goes under it in the narrower print column
-      if (options.legend?.position === "right") printed.legend = { ...options.legend, position: "bottom" };
-      window.pcCharts?.render(holder, printed);
-    });
+    shown.forEach((card) => paintCard(analytics, card, PRINT_CHART_WIDTH));
   }
 
   /** Back to the columns, every chart redrawn at its column's width. */
@@ -325,49 +207,25 @@ function visualize() {
     });
   }
 
-  /** Brings a card in line with the engine: its visual, its chart drawn when it has one. */
+  /** Brings a card in line with the engine (charts/cards.js). */
   function paint(name) {
     const card = cards.get(name);
-    if (!card) return;
-
-    const visual = analytics.visual(name);
-    // the menu ticks the visual showing; its button wears that visual's icon
-    card.querySelectorAll("[data-viz-visual]").forEach((item) => {
-      const showing = item.dataset.vizVisual === visual;
-      item.classList.toggle("pc-dropdown-item-active", showing);
-      item.setAttribute("aria-checked", showing ? "true" : "false");
-      const icon = card.querySelector("[data-viz-visual-icon]");
-      if (showing && icon) icon.className = `fa-regular fa-${item.dataset.vizIcon} text-base`;
-    });
-
-    const chartPane = card.querySelector('[data-viz-pane="chart"]');
-    if (!chartPane) return;
-    const tablePane = card.querySelector('[data-viz-pane="table"]');
-    const options = analytics.chart(name);
-    chartPane.hidden = !options;
-    tablePane?.classList.toggle("sr-only", !!options);
-    // disabled rather than hidden, so the buttons beside it don't shift
-    const png = card.querySelector("[data-viz-png]");
-    if (png) png.disabled = !options;
-
-    if (options) {
-      const holder = chartPane.querySelector("[data-pc-chart]");
-      holder.setAttribute("aria-label", analytics.describe(name));
-      const drawn = analytics.chart(name, null, { width: chartPane.clientWidth });
-      // the space held for the chart follows the visual's own height, not the one the card opened with
-      const canvas = holder.querySelector("[data-pc-chart-canvas]");
-      if (canvas) canvas.style.minHeight = `${drawn.chart.height}px`;
-      window.pcCharts?.render(holder, drawn);
-    }
+    if (card) paintCard(analytics, card);
   }
 
-  // a new visual changes the card's height, and maybe whether it's drawn wide: re-dealt when that changes
-  analytics.on("change", ({ name }) => {
-    const card = cards.get(name);
-    if (card && isWide(name) !== !!card.closest("[data-viz-wide]")) pack();
-    paint(name);
-    even();
-  });
+  /** A new visual changes the card's height, and maybe whether it's drawn wide: re-dealt when that changes. */
+  function follow(engineToFollow) {
+    engineToFollow.on("change", ({ name }) => {
+      const card = cards.get(name);
+      if (card && isWide(name) !== !!card.closest("[data-viz-wide]")) pack();
+      paint(name);
+      even();
+    });
+  }
+  follow(analytics);
+
+  // the map cards (Geo Location questions), drawn once the board is laid out
+  let maps = { destroy() {} };
 
   document.addEventListener("click", (event) => {
     const card = event.target.closest("[data-viz-card]");
@@ -377,7 +235,7 @@ function visualize() {
       return;
     }
     if (card && event.target.closest("[data-viz-png]")) {
-      download(card);
+      downloadCard(analytics, card);
       return;
     }
     const step = event.target.closest("[data-viz-step]");
@@ -391,19 +249,6 @@ function visualize() {
       requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
     }
   });
-
-  /** The card's chart as a PNG, named after the question. */
-  function download(card) {
-    const chart = window.pcCharts?.get(card.querySelector("[data-pc-chart]"));
-    if (!chart) return;
-    const title = analytics.summary(card.dataset.vizCard).title;
-    chart.dataURI({ scale: 2 }).then(({ imgURI }) => {
-      const link = document.createElement("a");
-      link.href = imgURI;
-      link.download = `${title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "chart"}.png`;
-      link.click();
-    });
-  }
 
   /** One answer row, as partials/answers renders it. */
   function answerRow(item) {
@@ -463,6 +308,7 @@ function visualize() {
   };
   const start = () => {
     layout();
+    maps = mapCards(analytics, board, config);
     document.fonts?.ready.then(even);
   };
 
@@ -480,6 +326,63 @@ function visualize() {
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
+
+  /*
+   * Switching tabs in place: a tab's link fetches its page and swaps in what depends on the open tab (the board, the
+   * tab bar, the config, the add chart panel's tab and the rename dialog), so the filters, scroll and panels stay put;
+   * the address follows (back and forward too). Any failure falls back to loading the page.
+   */
+  async function switchTab(href, { push = true } = {}) {
+    try {
+      const html = await fetch(href, { headers: { Accept: "text/html" } }).then((response) => {
+        if (!response.ok) throw new Error(response.statusText);
+        return response.text();
+      });
+      const page = new DOMParser().parseFromString(html, "text/html");
+      const freshBoard = page.querySelector(".pc-viz");
+      const freshTabs = page.querySelector(".pc-viz-tabs");
+      const freshConfig = page.getElementById("visualizeConfig");
+      if (!freshBoard || !freshTabs || !freshConfig) throw new Error("not a Visualize page");
+
+      board.replaceWith(freshBoard);
+      document.querySelector(".pc-viz-tabs")?.replaceWith(freshTabs);
+      document.getElementById("visualizeConfig").textContent = freshConfig.textContent;
+      // the add chart panel adds to the open tab; the rename dialog renames it
+      ["addChart", "updateTab"].forEach((id) => {
+        const here = document.getElementById(id);
+        const there = page.getElementById(id);
+        if (!here || !there) return;
+        here.querySelector("form")?.setAttribute("action", there.querySelector("form")?.getAttribute("action") || "");
+        const subtitle = here.querySelector("[data-subtitle]");
+        if (subtitle) subtitle.textContent = there.querySelector("[data-subtitle]")?.textContent || "";
+        const name = here.querySelector('[name="name"]');
+        if (name) name.value = there.querySelector('[name="name"]')?.value || "";
+      });
+      if (push) history.pushState({ vizTab: true }, "", href);
+
+      maps.destroy();
+      config = JSON.parse(freshConfig.textContent);
+      analytics = engine(config);
+      follow(analytics);
+      board = freshBoard;
+      cards = cardsOnPage();
+      lastWidth = board.clientWidth;
+      layout();
+      maps = mapCards(analytics, board, config);
+    } catch {
+      window.pcPageLoader?.show();
+      location.href = href;
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest(".pc-viz-tab-link");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.getAttribute("aria-current") === "page") return;
+    switchTab(link.href);
+  });
+  window.addEventListener("popstate", () => switchTab(location.href, { push: false }));
 }
 
 visualize();

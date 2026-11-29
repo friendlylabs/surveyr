@@ -1,14 +1,16 @@
 {{--
     Visualize (ResponsesVisualizeController@index): tabs of charts the form's editors build, along the bottom like a
     workbook's sheets; the open tab's charts summarise the responses the responses table lists (the same view, filters,
-    search and archived state). A form starts with no tabs. The server counts; resources/js/visualize.js draws the
-    charts through the analytics engine (libs/surveyr_analytics) and ApexCharts. Each card keeps a data table (shown
+    search and archived state). A form starts with no tabs. The server counts; resources/js/visualize/index.js draws the
+    charts through the analytics engine (resources/js/libs/surveyr_analytics) and ApexCharts. Each card keeps a data table (shown
     with the table visual, read by screen readers otherwise). Cards pack into columns (masonry), none wider than a
     printed page.
 --}}
 <x-layout-app :title="$form->title" :subtitle="__('Visualize').' · '.($activeView ? $activeView->name.' · ' : '').($archived ? trans_choice(':count archived response|:count archived responses', $total) : trans_choice(':count response|:count responses', $total))">
     @push('head')
-        @vite('resources/js/visualize.js')
+        @vite('resources/js/visualize/index.js')
+        {{-- the response side panel draws the response read-only in the form --}}
+        <x-surveyjs entry="form" />
     @endpush
 
     <x-slot:header>
@@ -71,10 +73,11 @@
         @endif
     @endif
 
-    {{-- read by resources/js/visualize.js; the hex flags keep a "</script>" in an answer from closing this tag --}}
+    {{-- read by resources/js/visualize/index.js; the hex flags keep a "</script>" in an answer from closing this tag --}}
     <script type="application/json" id="visualizeConfig">{!! json_encode([
         'summaries' => $summaries,
         'answersUrl' => route('forms.responses.visualize.answers', [$form, ...$carried]),
+        'responsesUrl' => route('forms.responses', $form),
         'questionVisuals' => $questionVisuals ?: (object) [],
         'groupedVisuals' => ['single' => App\Support\Analytics\ChartRules::groupedVisuals('numbers', 1), 'multi' => App\Support\Analytics\ChartRules::groupedVisuals('numbers', 2), 'split' => App\Support\Analytics\ChartRules::groupedVisuals('split', 0)],
         'maxSeries' => App\Support\Analytics\ChartRules::MAX_SERIES,
@@ -87,15 +90,26 @@
             'promoters' => __('Promoters'),
             'otherValues' => __('Other values'),
             'chart' => ['bar' => __('Bar chart'), 'line' => __('Line chart'), 'donut' => __('Donut chart'), 'nps' => __('Net Promoter Score'), 'stacked' => __('Stacked bar chart'), 'stacked100' => __('100% stacked bar chart')],
-            'visuals' => ['' => __('Default'), 'bar' => __('Bars'), 'line' => __('Line'), 'donut' => __('Donut'), 'nps' => __('Net Promoter Score'), 'stacked' => __('Stacked bars'), 'stacked100' => __('100% stacked bars'), 'table' => __('Table'), 'heat' => __('Heat table'), 'files' => __('Files'), 'stats' => __('Figures')],
+            'visuals' => ['' => __('Default'), 'bar' => __('Bars'), 'line' => __('Line'), 'donut' => __('Donut'), 'nps' => __('Net Promoter Score'), 'stacked' => __('Stacked bars'), 'stacked100' => __('100% stacked bars'), 'table' => __('Table'), 'heat' => __('Heat table'), 'files' => __('Files'), 'stats' => __('Figures'), 'map' => __('Map'), 'density' => __('Density')],
             'highest' => __('highest: :label, :percent%'),
             'answeredOf' => __(':answered of :total answered'),
+            'map' => ['reset' => __('Reset view'), 'fewer' => __('Fewer'), 'more' => __('More'), 'locations' => __('locations'), 'radius' => __('radius'), 'noAnswer' => __('No answer')],
             'showing' => __(':from–:to of :total'),
             'failed' => __('The answers couldn\'t be loaded. Try again.'),
         ],
     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 
+    {{-- a map's pin, or a row of its table, opens the response here (pages/responses.js), as on the responses table --}}
+    @include('app.responses.partials.view')
+    <script type="application/json" id="responsesConfig">{!! json_encode([
+        'content' => $form->content ?: (object) [],
+        'theme' => $form->theme ?: (object) [],
+        'showUrl' => route('forms.responses.show', [$form, '__response__', ...$carried]),
+        'uploadUrl' => route('forms.responses.upload', [$form, '__response__', '__upload__']),
+    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
+
     @push('body')
         <script src="@asset('assets/js/pages/response-filters.js')" defer></script>
+        <script src="@asset('assets/js/pages/responses.js')" defer></script>
     @endpush
 </x-layout-app>

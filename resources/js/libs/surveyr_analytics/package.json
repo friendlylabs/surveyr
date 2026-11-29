@@ -1,0 +1,11 @@
+{
+    "name": "@surveyr/analytics",
+    "private": true,
+    "version": "0.1.0",
+    "description": "Headless engine for Surveyr's response summaries: layout state, chart options and descriptions; no DOM, no chart library.",
+    "type": "module",
+    "exports": "./src/index.js",
+    "scripts": {
+        "test": "node --test tests/analytics.test.js"
+    }
+}

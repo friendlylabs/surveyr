@@ -10,9 +10,9 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 // ApexCharts, on pages with a chart (<x-chart>)
-                'resources/js/charts.js',
-                // Visualize, with its engine (libs/surveyr_analytics) and charts.js
-                'resources/js/visualize.js',
+                'resources/js/charts/index.js',
+                // Visualize, with its engine (resources/js/libs/surveyr_analytics) and charts/index.js
+                'resources/js/visualize/index.js',
                 // Admin settings' Maps section: the live map preview (Leaflet)
                 'resources/js/admin/map-preview.js',
                 // SurveyJS bundles, one per page type (<x-surveyjs entry="...">)

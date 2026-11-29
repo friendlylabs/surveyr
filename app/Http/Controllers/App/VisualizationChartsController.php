@@ -6,13 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Form;
 use App\Models\VisualizationChart;
 use App\Models\VisualizationTab;
-use App\Support\Analytics\ChartRules;
+use App\Support\Analytics\ChartInput;
 use App\Support\Analytics\Questions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Validation\ValidationException;
 
 /**
  * VisualizationChartsController
@@ -28,7 +27,7 @@ class VisualizationChartsController extends Controller
     {
         Gate::authorize('update', $form);
 
-        $chart = new VisualizationChart($this->validated($request, $form));
+        $chart = new VisualizationChart(ChartInput::validated($request, Questions::from($form->content)));
         $chart->workspace_id = $form->workspace_id;
         $chart->form()->associate($form);
         $chart->tab()->associate($visualizationTab);
@@ -45,7 +44,7 @@ class VisualizationChartsController extends Controller
     {
         Gate::authorize('update', $form);
 
-        $visualizationChart->update($this->validated($request, $form));
+        $visualizationChart->update(ChartInput::validated($request, Questions::from($form->content)));
         $this->redirect = VisualizationTabsController::visualize($form, $visualizationChart->tab);
 
         return $this->jsonSuccess(__('Chart updated'));
@@ -74,52 +73,6 @@ class VisualizationChartsController extends Controller
         $this->redirect = VisualizationTabsController::visualize($form, $tab);
 
         return $this->jsonSuccess(__('Chart removed'));
-    }
-
-    /**
-     * The chart's fields from the request: its rules cleaned against the form's questions, and an optional title.
-     *
-     * @return array{kind: string, title: ?string, rules: array<string, mixed>}
-     *
-     * @throws ValidationException when the question can't be charted
-     */
-    private function validated(Request $request, Form $form): array
-    {
-        $kind = $request->input('kind') === 'grouped' ? 'grouped' : 'question';
-        $data = $request->validate([
-            'question' => [$kind === 'question' ? 'required' : 'nullable', 'string'],
-            'label' => [$kind === 'grouped' ? 'required' : 'nullable', 'string'],
-            'mode' => ['nullable', 'in:numbers,split'],
-            'series' => ['nullable', 'array', 'max:'.ChartRules::MAX_SERIES],
-            'series.*.question' => ['nullable', 'string'],
-            'series.*.aggregate' => ['nullable', 'string'],
-            'split' => ['nullable', 'string'],
-            'visual' => ['nullable', 'string'],
-            'sort' => ['nullable', 'string'],
-            'limit' => ['nullable', 'integer', 'min:0', 'max:'.ChartRules::MAX_LIMIT],
-            'title' => ['nullable', 'string', 'max:160'],
-        ]);
-        $questions = Questions::from($form->content);
-
-        if ($kind === 'grouped') {
-            $label = collect($questions)->first(fn ($question) => $question->name() === $data['label']);
-            if (! $label || ! ChartRules::labels($label)) {
-                throw ValidationException::withMessages(['label' => __('Pick a question whose answers can group the responses.')]);
-            }
-            $rules = ChartRules::cleanGrouped($data, $questions);
-            if (! $rules) {
-                throw ValidationException::withMessages([($data['mode'] ?? 'numbers') === 'split' ? 'split' : 'series' => ($data['mode'] ?? 'numbers') === 'split'
-                    ? __('Pick a choice question to split each group by, other than the one that groups them.')
-                    : __('Pick at least one number question to work out per group.')]);
-            }
-        } else {
-            $rules = ChartRules::clean($data, $questions);
-            if (! $rules) {
-                throw ValidationException::withMessages(['question' => __('Pick a question this form can chart.')]);
-            }
-        }
-
-        return ['kind' => $kind, 'title' => filled($data['title'] ?? null) ? trim($data['title']) : null, 'rules' => $rules];
     }
 
     /** Registers the chart routes (inside the forms prefix); a tab or chart is only found through its own form. */
