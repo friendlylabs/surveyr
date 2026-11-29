@@ -1252,6 +1252,39 @@
   .pc-view-icon {
     @apply grid size-9 flex-none place-items-center rounded-pc-control bg-pc-surface-soft text-pc-text-2;
   }
+  /* The dashboard: bordered cards (its one exception to open sections). Chart and welcome side by side from lg. */
+  .pc-dash .pc-card {
+    @apply border-pc-border-soft;
+  }
+  .pc-dash .pc-card-header {
+    border-color: color-mix(in srgb, var(--color-pc-border-soft) 60%, var(--color-pc-surface));
+  }
+  .pc-dash-split {
+    @apply grid gap-5 lg:grid-cols-3;
+  }
+  .pc-dash-split > .pc-dash-chart {
+    @apply lg:col-span-2;
+  }
+  /* A count tile: icon, label, value, and a faint oversized copy of the icon tucked into the corner. */
+  .pc-dash-tile {
+    @apply relative block overflow-hidden px-5 py-4 text-pc-text no-underline transition-[border-color,translate]
+      duration-200 hover:-translate-y-px hover:border-pc-brand motion-reduce:transition-none;
+  }
+  .pc-dash-tile-icon {
+    @apply mb-3 block text-[2rem] leading-none;
+  }
+  .pc-dash-tile-mark {
+    @apply pointer-events-none absolute -end-3.5 -bottom-5 -rotate-12 text-[6.5rem] leading-none text-pc-ink opacity-[0.05];
+  }
+  /* The welcome card: soft brand-tinted circles in its top corner, behind the text. */
+  .pc-dash-welcome {
+    @apply relative overflow-hidden;
+    background:
+      radial-gradient(circle at 100% 0, color-mix(in srgb, var(--color-pc-brand) 10%, transparent) 0 9rem, transparent 9rem),
+      radial-gradient(circle at 70% -10%, color-mix(in srgb, var(--color-pc-info) 8%, transparent) 0 8rem, transparent 8rem),
+      radial-gradient(circle at 105% 40%, color-mix(in srgb, var(--color-pc-info) 7%, transparent) 0 7rem, transparent 7rem),
+      var(--color-pc-surface);
+  }
   /* Settings forms stacked in one tab (a form's Settings): a line between each form, as between sections. */
   .pc-section-stack > form + form {
     @apply border-t border-pc-border-soft;
