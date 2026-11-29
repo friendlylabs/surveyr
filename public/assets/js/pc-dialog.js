@@ -19,7 +19,7 @@
  * unmodified without loading the real library.
  */
 (function () {
-  // per type: the Phosphor icon by the title, and the confirm button's pc-btn-* variant
+  // per type: the Font Awesome icon by the title, and the confirm button's pc-btn-* variant
   const TYPES = {
     primary: { icon: "fa-sparkles", button: "brand" },
     question: { icon: "fa-circle-question", button: "brand" },
