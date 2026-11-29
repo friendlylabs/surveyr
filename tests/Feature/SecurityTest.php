@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Passkey;
 use App\Models\User;
 use App\Notifications\LoginLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Passkeys\Contracts\PasskeyRegistrationResponse;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -16,7 +19,7 @@ class SecurityTest extends TestCase
 
     private function member(array $attributes = []): User
     {
-        return User::factory()->role('member')->create(['email' => 'jane@example.com', 'password' => 'secret-password'] + $attributes);
+        return User::factory()->role('member')->create($attributes + ['email' => 'jane@example.com', 'password' => 'secret-password']);
     }
 
     /** A user with two-factor already on, and the plain secret to make codes from. */
@@ -196,6 +199,45 @@ class SecurityTest extends TestCase
 
         $this->postJson(route('profile.passkeys.store'), ['name' => 'Laptop', 'credential' => ['id' => 'bogus']])
             ->assertStatus(422)->assertJson(['success' => false]);
+    }
+
+    public function test_a_passkey_is_removed_by_its_hash_and_only_by_its_owner(): void
+    {
+        $user = $this->member();
+        $passkey = $this->passkey($user);
+        $other = $this->passkey($this->member(['email' => 'sam@example.com']));
+
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{20}$/', $passkey->hash);
+        $this->actingAs($user)->withSession($this->confirmed())->get(route('profile'))
+            ->assertSee('data-passkey-id="'.$passkey->hash.'"', false);
+
+        // the numeric id no longer finds it; someone else's passkey is refused
+        $this->postJson('/app/profile/passkeys/'.$passkey->id.'/delete')->assertNotFound();
+        $this->postJson(route('profile.passkeys.destroy', $other))->assertForbidden();
+        $this->assertModelExists($other);
+
+        $this->postJson(route('profile.passkeys.destroy', $passkey))->assertSuccessful();
+        $this->assertModelMissing($passkey);
+    }
+
+    public function test_a_new_passkey_is_named_to_the_page_by_its_hash(): void
+    {
+        $passkey = $this->passkey($this->member());
+
+        $response = app(PasskeyRegistrationResponse::class)->withPasskey($passkey)
+            ->toResponse(Request::create('/', 'POST', server: ['HTTP_ACCEPT' => 'application/json']));
+
+        $this->assertSame($passkey->hash, $response->getData(true)['id']);
+    }
+
+    /** A passkey of the user's, as laravel/passkeys stores one. */
+    private function passkey(User $user): Passkey
+    {
+        $passkey = new Passkey(['name' => 'Laptop', 'credential_id' => bin2hex(random_bytes(8)), 'credential' => ['publicKey' => 'x']]);
+        $passkey->user_id = $user->id;
+        $passkey->save();
+
+        return $passkey;
     }
 
     public function test_passkey_sign_in_options_are_public(): void

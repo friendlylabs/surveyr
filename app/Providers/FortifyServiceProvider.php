@@ -6,6 +6,8 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Responses\PasskeyRegistrationResponse;
+use App\Models\Passkey;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -19,6 +21,8 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Contracts\PasskeyRegistrationResponse as PasskeyRegistrationResponseContract;
+use Laravel\Passkeys\Passkeys;
 
 /**
  * FortifyServiceProvider
@@ -34,6 +38,10 @@ class FortifyServiceProvider extends ServiceProvider
     {
         // Auth\AuthController owns the auth routes (routes/auth.php); Fortify supplies the actions behind them
         Fortify::ignoreRoutes();
+
+        // passkeys are known by their hash in urls and in what the page is told when one is added
+        Passkeys::usePasskeyModel(Passkey::class);
+        $this->app->singleton(PasskeyRegistrationResponseContract::class, PasskeyRegistrationResponse::class);
     }
 
     /**

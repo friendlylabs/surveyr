@@ -8,7 +8,7 @@
                     <div class="truncate text-[13px] font-medium">{{ $passkey->name }}</div>
                     <div class="font-pc-mono text-[11px] text-pc-muted">{{ __('Added :time', ['time' => $passkey->created_at->diffForHumans()]) }} · {{ $passkey->last_used_at ? __('last used :time', ['time' => $passkey->last_used_at->diffForHumans()]) : __('not used yet') }}</div>
                 </div>
-                <button type="button" class="pc-btn pc-btn-ghost pc-btn-icon pc-btn-sm text-pc-danger-strong" aria-label="{{ __('Remove :name', ['name' => $passkey->name]) }}" data-pc-tooltip="{{ __('Remove') }}" data-passkey-action="remove" data-passkey-id="{{ $passkey->id }}"><i class="fa-regular fa-trash-can text-base" aria-hidden="true"></i></button>
+                <button type="button" class="pc-btn pc-btn-ghost pc-btn-icon pc-btn-sm text-pc-danger-strong" aria-label="{{ __('Remove :name', ['name' => $passkey->name]) }}" data-pc-tooltip="{{ __('Remove') }}" data-passkey-action="remove" data-passkey-id="{{ $passkey->hash }}"><i class="fa-regular fa-trash-can text-base" aria-hidden="true"></i></button>
             </li>
         @endforeach
         <li id="passkeyEmpty" class="pc-section-row text-[13px] text-pc-muted" @if ($passkeys->isNotEmpty()) hidden @endif>{{ __('No passkeys yet.') }}</li>
