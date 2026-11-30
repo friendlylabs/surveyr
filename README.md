@@ -12,8 +12,8 @@ report on the responses, all in one place you host yourself.
 
 - **Form builder.** Drag-and-drop questions, conditional logic, validation, themes and multi-page forms, built on
   SurveyJS Creator. Location questions with a map, file uploads and voice recordings included.
-- **Workspaces and spaces.** Group forms into spaces and decide who can view, edit or manage them; share a single
-  form with anyone in the workspace.
+- **Spaces.** Group forms into spaces and decide who can view, edit or manage them; share a single form with anyone
+  on the team.
 - **Responses.** Search, filter and save views of them, flag them for review with your own flag sets, archive them,
   and export them to Excel with their attachments.
 - **Visualize.** Charts for every question, grouped and cross-tab charts, and maps, arranged on tabs of your own.
@@ -85,14 +85,9 @@ Beyond Laravel's own settings, `.env` takes:
 | Variable                           | What it does                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
 | `SURVEYJS_LICENSE_KEY`           | Your SurveyJS developer licence key. Keep it in `.env`; never commit it.           |
-| `SURVEYR_MULTIPLE_WORKSPACES`    | `true` lets people create workspaces of their own; by default everyone shares one. |
-| `SURVEYR_WORKSPACE_NAME`         | The shared workspace's name (defaults to `APP_NAME`).                              |
-| `SURVEYR_CONFIRM_EMAILS`         | `true` asks new accounts to confirm their email address.                           |
-| `SURVEYR_UPLOADS_MAX_KB`         | The largest file respondents can upload, in KB (default 51200, 50 MB).               |
-| `SURVEYR_WEBHOOKS_ALLOW_PRIVATE` | `true` lets webhooks call addresses on private networks (off by default).          |
 | `SURVEYR_AVATAR_URL`             | Where default avatars come from (`:seed` is replaced per user).                    |
 
-Storage for uploads and the map provider are set in the app, under **Admin › Settings**. Sign-up rules (open,
+Where uploads are kept, how large they may be, and the map provider are set in the app, under **Admin › Settings**. Sign-up rules (open,
 invitation-only, allowed email domains) are in `config/auth.php`.
 
 ## Development
