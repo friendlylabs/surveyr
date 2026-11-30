@@ -1,7 +1,7 @@
 {{-- The space's Settings tab (Managers): its name, description and colour (SpacesController@update), and deleting it --}}
 <form method="POST" action="{{ route('spaces.update', $space) }}" onsubmit="submitForm(event)" novalidate>
     <x-section id="spaceDetails" :title="__('Details')" :description="__('How the space shows in lists and on its page.')" split>
-        <div class="flex max-w-100 flex-col gap-4">
+        <div class="flex max-w-160 flex-col gap-4">
             @include('app.spaces.partials.form-fields', ['prefix' => 'spaceSettings', 'space' => $space])
         </div>
     </x-section>

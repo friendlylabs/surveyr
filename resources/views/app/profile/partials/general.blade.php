@@ -12,7 +12,7 @@
             </div>
         </div>
 
-        <div class="flex max-w-100 flex-col gap-4">
+        <div class="flex max-w-160 flex-col gap-4">
             <x-form.input id="profileName" name="name" :label="__('Full name')" :value="$user->name" required autocomplete="name" />
             <x-form.input id="profileEmail" name="email" type="email" :label="__('Email')" :value="$user->email" required autocomplete="email"
                 :hint="Laravel\Fortify\Features::enabled(Laravel\Fortify\Features::emailVerification()) ? __('Change it and we\'ll email the new address a link to confirm it.') : null" />
