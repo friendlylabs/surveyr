@@ -50,39 +50,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Uploads
-    |--------------------------------------------------------------------------
-    |
-    | Where files respondents upload are kept (App\Support\FileStorage): local
-    | (storage/app/private/uploads), s3 (Amazon S3, or any S3-compatible store
-    | through `endpoint`) or r2 (Cloudflare R2). These are the defaults; an
-    | admin can switch storage and enter its details under Admin › Settings,
-    | which wins over them. Files are never public: they're seen through
-    | short-lived signed links. max_kb is the largest file one upload takes.
-    |
-    */
-
-    'uploads' => [
-        'disk' => env('SURVEYR_UPLOADS_DISK', 'local'),
-        'max_kb' => (int) env('SURVEYR_UPLOADS_MAX_KB', 51200),
-        's3' => [
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-            'bucket' => env('AWS_BUCKET'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'path_style' => (bool) env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-        ],
-        'r2' => [
-            'account' => env('R2_ACCOUNT_ID'),
-            'key' => env('R2_ACCESS_KEY_ID'),
-            'secret' => env('R2_SECRET_ACCESS_KEY'),
-            'bucket' => env('R2_BUCKET'),
-        ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Webhooks
     |--------------------------------------------------------------------------
     |

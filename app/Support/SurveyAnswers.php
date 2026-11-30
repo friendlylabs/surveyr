@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Upload;
+
 /**
  * SurveyAnswers
  *
@@ -61,8 +63,8 @@ class SurveyAnswers
             return implode('; ', array_map(fn ($key, $item) => $key.': '.self::format($item, $question), array_keys($value), $value));
         }
 
-        // a drawing (signature pad) or a file kept as a data URL: never the data itself
-        if (is_string($value) && str_starts_with($value, 'data:')) {
+        // a signature pad's drawing, kept in storage: never its reference
+        if (is_string($value) && Upload::hashFrom($value) !== null) {
             return ($question['type'] ?? null) === 'signaturepad' ? __('Signature') : trans_choice(':count file|:count files', 1);
         }
 

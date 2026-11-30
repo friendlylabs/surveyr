@@ -17,6 +17,8 @@
 
 {{-- the install's maps (Admin › Settings › Maps), for location questions' maps (resources/js/maps/tiles.js) --}}
 <meta name="surveyr-maps" content="{{ json_encode(App\Support\MapSettings::client()) }}">
+{{-- what respondents may upload (Admin › Settings › Storage › Limits), for file questions' pickers (resources/js/surveyjs/uploads.js) --}}
+<meta name="surveyr-uploads" content="{{ json_encode(App\Support\UploadLimits::client()) }}">
 @if (filled(config('surveyr.surveyjs.license_key')))
     <meta name="surveyjs-license" content="{{ config('surveyr.surveyjs.license_key') }}">
 @endif

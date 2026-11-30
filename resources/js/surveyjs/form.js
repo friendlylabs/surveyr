@@ -12,6 +12,7 @@ import { Model } from "survey-core";
 import { renderSurvey } from "survey-js-ui";
 import { DefaultLight, DefaultDark } from "survey-core/themes";
 import { buildTheme, pageColour } from "./theme.js";
+import { keepFilesOut, previewUploads } from "./uploads.js";
 import "survey-core/survey-core.css";
 
-window.surveyjs = Object.assign(window.surveyjs || {}, { Model, renderSurvey, themes: { DefaultLight, DefaultDark }, buildTheme, pageColour });
+window.surveyjs = Object.assign(window.surveyjs || {}, { Model, renderSurvey, themes: { DefaultLight, DefaultDark }, buildTheme, pageColour, keepFilesOut, previewUploads });

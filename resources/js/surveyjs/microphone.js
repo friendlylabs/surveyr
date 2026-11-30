@@ -6,7 +6,7 @@
  * Remove, each asking first. Errors show under it, never in an alert. It's drawn with the form theme's own variables.
  * The answer has a file question's shape, [{ name, type, content, duration }]: the recording goes through the survey's
  * onUploadFiles (the public form stores it, "upload:{hash}") and plays back through onDownloadFile; without an upload
- * handler (previews) it's kept as a data URL. Older answers that are a data URL string (legacy recordings) play too.
+ * handler (previews) it stays in the browser tab as a link (blob:). Nothing is ever kept as text (a data URL).
  */
 import { CustomWidgetCollection, ElementFactory, Serializer, SvgRegistry } from "survey-core";
 import { t, escape } from "./translate.js";
@@ -56,9 +56,8 @@ function clock(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-/** The answer's recording as { content, duration } (a file answer or a legacy data URL string), or null. */
+/** The answer's recording as { content, duration }, or null. */
 function recordingOf(value) {
-  if (typeof value === "string" && value !== "") return { content: value, duration: null };
   const item = Array.isArray(value) ? value[0] : value && typeof value === "object" ? value : null;
   return item && typeof item.content === "string" && item.content !== "" ? { ...item, duration: Number(item.duration) || null } : null;
 }
@@ -75,23 +74,13 @@ function startError(err) {
   return t("The microphone couldn't be started. Try again.");
 }
 
-/** Reads a file as a data URL. */
-function dataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
 /**
- * Stores the recording through the survey's upload handler (SurveyJS's callback comes in two shapes), or as a data URL
- * when there's none; resolves to the answer's content.
+ * Stores the recording through the survey's upload handler (SurveyJS's callback comes in two shapes), or as a link in
+ * this browser tab when there's none (it's never sent); resolves to the answer's content.
  */
 function store(question, file) {
   const survey = question.survey;
-  if (!survey || typeof survey.uploadFiles !== "function" || survey.onUploadFiles.isEmpty) return dataUrl(file);
+  if (!survey || typeof survey.uploadFiles !== "function" || survey.onUploadFiles.isEmpty) return Promise.resolve(URL.createObjectURL(file));
 
   return new Promise((resolve, reject) => {
     survey.uploadFiles(question, question.name, [file], (first, second) => {
@@ -110,7 +99,7 @@ function store(question, file) {
 function playable(question, recording) {
   const content = recording.content;
   if (localUrls.has(content)) return Promise.resolve(localUrls.get(content));
-  if (/^(data|blob|https?):/i.test(content) || content.startsWith("/")) return Promise.resolve(content);
+  if (/^(blob|https?):/i.test(content) || content.startsWith("/")) return Promise.resolve(content);
   const survey = question.survey;
   if (!survey || typeof survey.downloadFile !== "function" || survey.onDownloadFile.isEmpty) return Promise.resolve(null);
 
@@ -252,8 +241,21 @@ function mount(question, root) {
       setPlaying(false);
       player.currentTime = 0;
     });
+    let retried = false;
     player.addEventListener("error", () => {
-      if (!player.getAttribute("src")) return;
+      const src = player.getAttribute("src");
+      if (!src) return;
+      // a storage link that ran out mid-play: ask the app once more (it hands out a fresh one), carrying on from there
+      if (!retried && !/^blob:/i.test(src)) {
+        retried = true;
+        const at = player.currentTime;
+        playable(question, recording).then((url) => {
+          if (!url || destroyed) return;
+          player.src = url;
+          player.addEventListener("loadedmetadata", () => { player.currentTime = at; }, { once: true });
+        });
+        return;
+      }
       error = t("This recording can't be played here.");
       play.disabled = true;
       showError();

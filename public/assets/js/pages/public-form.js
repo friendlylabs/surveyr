@@ -3,7 +3,7 @@
  * sends the answers when it's completed. SurveyJS shows "saving…", then its thank-you message or the error; the form's
  * redirect (navigateToUrl, set under Settings › Submission) is followed only once the response is stored.
  * Files go to private storage as they're picked (FormsController@upload): the answer keeps "upload:{hash}", and the
- * preview comes from the short-lived link the upload returned. Signatures stay in the answer.
+ * preview comes from the short-lived link the upload returned. Signatures are uploaded the same way.
  */
 (function () {
   const host = document.getElementById("publicForm");
@@ -20,13 +20,8 @@
     document.documentElement.style.background = surveyjs.pageColour(config.theme);
   }
 
-  // files are uploaded, not kept in the answer; dynamic panels' copies follow their template
-  const toStorage = (question) => { if (question.getType() === "file") question.storeDataAsText = false; };
-  survey.getAllQuestions(true).forEach((question) => {
-    toStorage(question);
-    if (question.getType() === "paneldynamic") question.template.questions.forEach(toStorage);
-  });
-  survey.onDynamicPanelAdded.add((_, options) => options.panel?.questions.forEach(toStorage));
+  // files and signatures are uploaded, never kept in the answer as text (resources/js/surveyjs/uploads.js)
+  surveyjs.keepFilesOut(survey);
 
   const previews = new Map();
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || "";

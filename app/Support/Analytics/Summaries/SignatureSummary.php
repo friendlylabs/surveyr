@@ -2,17 +2,20 @@
 
 namespace App\Support\Analytics\Summaries;
 
+use App\Models\Upload;
+
 /**
  * SignatureSummary
  *
- * A signature pad: how many signed. The drawings are never sent to the page.
+ * A signature pad: how many signed (each drawing kept in storage, "upload:{hash}"). The drawings are never sent to the
+ * page.
  */
 class SignatureSummary extends Summary
 {
     /** {@inheritDoc} */
     protected function collect(mixed $value, array $data, array $response): bool
     {
-        return is_string($value) && (str_starts_with($value, 'data:') || str_starts_with($value, 'upload:'));
+        return Upload::hashFrom($value) !== null;
     }
 
     /** {@inheritDoc} */

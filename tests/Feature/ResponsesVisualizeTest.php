@@ -450,7 +450,7 @@ class ResponsesVisualizeTest extends TestCase
     {
         $response = $this->respond([
             'photo' => [['name' => 'well.png', 'type' => 'image/png', 'content' => 'upload:abc'], ['name' => 'tank.jpg', 'type' => 'image/jpeg', 'content' => 'upload:def']],
-            'signature' => 'data:image/png;base64,AAAA',
+            'signature' => 'upload:0123456789abcdef0123',
         ]);
         $this->respond([]);
 
@@ -461,16 +461,16 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame(1, $summaries['signature']['answered']);
         $this->visualize()
             ->assertSee(route('forms.responses.file', [$this->form, $response->hash, 'question' => 'photo', 'file' => 1]))
-            ->assertDontSee('AAAA');
+            ->assertDontSee('0123456789abcdef0123');
     }
 
-    public function test_recordings_are_counted_as_files_with_older_data_urls(): void
+    public function test_recordings_are_counted_as_files(): void
     {
         $content = $this->form->content;
         $content['pages'][0]['elements'][] = ['type' => 'microphone', 'name' => 'story', 'title' => 'Story'];
         $this->form->update(['content' => $content]);
         $this->respond(['story' => [['name' => 'story.webm', 'type' => 'audio/webm', 'content' => 'upload:abc', 'duration' => 12.5]]]);
-        $this->respond(['story' => 'data:audio/webm;base64,AAAA']);
+        $this->respond(['story' => [['name' => 'again.webm', 'type' => 'audio/webm', 'content' => 'upload:fedcba9876543210fedc']]]);
         $this->respond([]);
 
         $summary = $this->summaries()['story'];

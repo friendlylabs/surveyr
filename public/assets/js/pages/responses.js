@@ -27,19 +27,14 @@
   survey.processResponsiveness = () => false;
   let rendered = false;
 
-  // files kept in storage ("upload:{hash}") show through the app, which checks access and passes them on to a
-  // short-lived signed link; those kept in the answer (signatures, older responses) show as they are
-  const fromStorage = (question) => { if (question.getType() === "file") question.storeDataAsText = false; };
-  survey.getAllQuestions(true).forEach((question) => {
-    fromStorage(question);
-    if (question.getType() === "paneldynamic") question.template.questions.forEach(fromStorage);
-  });
-  survey.onDynamicPanelAdded.add((_, options) => options.panel?.questions.forEach(fromStorage));
+  // files, signatures and recordings are kept in storage ("upload:{hash}") and show through the app, which checks
+  // access first (FormResponsesController@upload)
+  surveyjs.keepFilesOut(survey);
   survey.onDownloadFile.add((_, options) => {
     const upload = /^upload:([0-9a-f]{20})$/.exec(options.content || "");
-    options.callback("success", upload && current
+    options.callback(upload && current ? "success" : "error", upload && current
       ? config.uploadUrl.replace("__response__", current.hash).replace("__upload__", upload[1])
-      : options.content);
+      : null);
   });
 
   /** The form's palette in the app's current mode. */

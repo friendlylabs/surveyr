@@ -11,7 +11,7 @@ use Throwable;
  * Settings
  *
  * The install's settings an admin changes in the app (the settings table, values encrypted), read over their .env
- * defaults: Settings::get('storage.driver', config('surveyr.uploads.disk')). Read once per request (and cached for a
+ * defaults: Settings::get('maps.provider', 'openstreetmap'). Read once per request (and cached for a
  * minute); writing one forgets the cache.
  */
 class Settings

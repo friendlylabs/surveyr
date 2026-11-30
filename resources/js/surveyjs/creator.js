@@ -16,6 +16,7 @@ import { t } from "./translate.js";
 import { DefaultLight, DefaultDark } from "survey-creator-core/themes";
 import { buildTheme, normalise, themeOptions } from "./theme.js";
 import { addThemeCategory } from "./theme-category.js";
+import { previewUploads } from "./uploads.js";
 import "survey-core/survey-core.css";
 import "survey-creator-core/survey-creator-core.css";
 
@@ -36,6 +37,7 @@ editorLocalization.getLocale("").pv.mode = {
 
 window.surveyjs = Object.assign(window.surveyjs || {}, {
   Model,
+  previewUploads,
   SurveyCreator,
   renderSurveyCreator,
   creatorThemes: { DefaultLight, DefaultDark },

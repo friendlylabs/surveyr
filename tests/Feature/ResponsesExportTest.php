@@ -6,6 +6,7 @@ use App\Enums\WorkspaceRole;
 use App\Jobs\ExportResponses;
 use App\Models\Form;
 use App\Models\Submission;
+use App\Models\Upload;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\ResponsesExportReady;
@@ -23,7 +24,7 @@ use ZipArchive;
  * The responses as an Excel workbook (FormResponsesController@export, ResponsesExport): what the table lists, or the
  * ticked rows, with or without each response's details; with attachments, zipped in the background (ExportResponses)
  * and emailed as a signed link only its owner can use. Files are never public: a link from the app checks access,
- * then hands out a signed link that only works for a few minutes (Public\FilesController).
+ * then sends the file (Public\FilesController::send).
  */
 class ResponsesExportTest extends TestCase
 {
@@ -57,10 +58,22 @@ class ResponsesExportTest extends TestCase
         return $user;
     }
 
-    /** A file answer as SurveyJS keeps it: a data URL in the answer. */
-    private function file(string $name, string $type, string $bytes): array
+    /**
+     * A response with these answers, and the photo question's files (each [name, type, bytes]) stored as its uploads,
+     * the answer referring to each as SurveyJS keeps it.
+     *
+     * @param  list<array{0: string, 1: string, 2: string}>  $photos
+     */
+    private function respond(array $data, array $photos = []): Submission
     {
-        return [['name' => $name, 'type' => $type, 'content' => "data:{$type};base64,".base64_encode($bytes)]];
+        $response = Submission::factory()->to($this->form)->create();
+        if ($photos) {
+            $data['photo'] = array_map(fn (array $photo) => ['name' => $photo[0], 'type' => $photo[1], 'content' => Upload::factory()->sentWith($response)
+                ->stored($photo[2])->create(['name' => $photo[0], 'type' => $photo[1]])->reference()], $photos);
+        }
+        $response->update(['data' => $data]);
+
+        return $response;
     }
 
     /** The Responses sheet's XML from a downloaded workbook. */
@@ -155,7 +168,7 @@ class ResponsesExportTest extends TestCase
 
     public function test_a_file_links_through_the_app_never_to_a_public_url(): void
     {
-        $response = Submission::factory()->to($this->form)->create(['data' => ['photo' => $this->file('well.png', 'image/png', 'PNGDATA')]]);
+        $response = $this->respond([], [['well.png', 'image/png', 'PNGDATA']]);
 
         $sheet = $this->sheet($this->actingAs($this->owner)->post(route('forms.responses.export', $this->form)));
 
@@ -183,10 +196,8 @@ class ResponsesExportTest extends TestCase
     {
         Storage::fake('local');
         Notification::fake();
-        Submission::factory()->to($this->form)->create(['data' => ['village' => 'Kongwa', 'photo' => $this->file('well.png', 'image/png', 'PNGDATA')]]);
-        Submission::factory()->to($this->form)->create(['data' => ['village' => 'Bahi', 'photo' => [
-            ...$this->file('a.pdf', 'application/pdf', 'PDF1'), ...$this->file('a.pdf', 'application/pdf', 'PDF2'),
-        ]]]);
+        $this->respond(['village' => 'Kongwa'], [['well.png', 'image/png', 'PNGDATA']]);
+        $this->respond(['village' => 'Bahi'], [['a.pdf', 'application/pdf', 'PDF1'], ['a.pdf', 'application/pdf', 'PDF2']]);
 
         $this->actingAs($this->owner)->postJson(route('forms.responses.export', $this->form), ['details' => 1, 'attachments' => 1])
             ->assertOk()->assertJsonPath('success', true)->assertJsonMissingPath('form');
@@ -230,7 +241,7 @@ class ResponsesExportTest extends TestCase
     {
         Storage::fake('local');
         Notification::fake();
-        Submission::factory()->to($this->form)->create(['data' => ['photo' => $this->file('well.png', 'image/png', 'PNGDATA')]]);
+        $this->respond([], [['well.png', 'image/png', 'PNGDATA']]);
 
         $this->actingAs($this->owner)->postJson(route('forms.responses.export', $this->form), ['attachments' => 1])->assertOk();
         $url = null;
@@ -268,45 +279,41 @@ class ResponsesExportTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    public function test_opening_a_file_checks_access_then_hands_out_a_short_lived_signed_link(): void
+    public function test_opening_a_file_checks_access_then_sends_it_with_ranges_for_as_long_as_the_viewer_is_signed_in(): void
     {
-        $response = Submission::factory()->to($this->form)->create(['data' => ['photo' => $this->file('well.png', 'image/png', 'PNGDATA')]]);
+        $response = $this->respond([], [['well.png', 'image/png', 'PNGDATA']]);
         $link = route('forms.responses.file', [$this->form, $response, 'question' => 'photo', 'file' => 0]);
 
         $this->get($link)->assertRedirect(route('auth.login'));
         $this->actingAs($this->member())->get($link)->assertForbidden();
 
-        $signed = $this->actingAs($this->owner)->get($link)->assertRedirect()->headers->get('Location');
-        $this->assertStringContainsString('signature=', $signed);
-        $this->assertStringContainsString('expires=', $signed);
-
-        // the signed link works without signing in, shows an image in the browser, and nothing it serves runs
-        auth()->logout();
-        $file = $this->get($signed)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff');
-        $this->assertSame('PNGDATA', $file->getContent());
+        // shown in the browser, and nothing it serves runs
+        $file = $this->actingAs($this->owner)->get($link)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertSame('PNGDATA', file_get_contents($file->baseResponse->getFile()->getPathname()));
         $this->assertStringStartsWith('inline', $file->headers->get('Content-Disposition'));
         $this->assertStringContainsString('sandbox', $file->headers->get('Content-Security-Policy'));
 
-        // tampered with, or past its time, it's refused
-        $this->get(str_replace('file=0', 'file=1', $signed))->assertForbidden();
-        $this->travel(6)->minutes();
-        $this->get($signed)->assertForbidden();
+        // a part of it, as players and Safari ask for; and no link that runs out: it still opens an hour later
+        $part = $this->get($link, ['Range' => 'bytes=0-2'])->assertStatus(206)->assertHeader('Content-Range', 'bytes 0-2/7');
+        $this->assertSame('3', $part->headers->get('Content-Length'));
+        $this->travel(2)->hours();
+        $this->get($link)->assertOk();
     }
 
     public function test_files_that_could_run_in_the_browser_download_instead(): void
     {
-        $response = Submission::factory()->to($this->form)->create(['data' => ['photo' => $this->file('page.html', 'text/html', '<script>alert(1)</script>')]]);
-        $signed = URL::temporarySignedRoute('files.response', now()->addMinutes(5), ['submission' => $response->hash, 'question' => 'photo', 'file' => 0]);
+        $response = $this->respond([], [['page.html', 'text/html', '<script>alert(1)</script>']]);
 
-        $file = $this->get($signed)->assertOk()->assertHeader('Content-Type', 'application/octet-stream');
+        $file = $this->actingAs($this->owner)->get(route('forms.responses.file', [$this->form, $response, 'question' => 'photo', 'file' => 0]))
+            ->assertOk()->assertHeader('Content-Type', 'application/octet-stream');
         $this->assertStringStartsWith('attachment', $file->headers->get('Content-Disposition'));
     }
 
-    public function test_a_missing_file_is_not_found(): void
+    public function test_a_missing_file_or_one_written_into_the_answer_is_not_found(): void
     {
-        $response = Submission::factory()->to($this->form)->create(['data' => ['village' => 'Kongwa']]);
+        $response = $this->respond(['photo' => [['name' => 'old.png', 'content' => 'data:image/png;base64,UE5H']]]);
 
         $this->actingAs($this->owner)->get(route('forms.responses.file', [$this->form, $response, 'question' => 'photo', 'file' => 0]))->assertNotFound();
-        $this->get(URL::temporarySignedRoute('files.response', now()->addMinutes(5), ['submission' => $response->hash, 'question' => 'photo', 'file' => 0]))->assertNotFound();
+        $this->get(route('forms.responses.file', [$this->form, $response, 'question' => 'village', 'file' => 0]))->assertNotFound();
     }
 }

@@ -6,7 +6,6 @@ use App\Exceptions\WebhookRefused;
 use App\Jobs\SendWebhook;
 use App\Models\Form;
 use App\Models\Submission;
-use App\Models\Upload;
 use App\Models\WebhookDelivery;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
@@ -174,28 +173,9 @@ class Webhooks
                 'submitted_at' => $submission->created_at->toIso8601String(),
                 'collected_by' => $submission->collector ? ['hash' => $submission->collector->hash, 'name' => $submission->collector->name] : null,
                 'meta' => (object) ($submission->meta ?? []),
-                'data' => (object) self::linkFiles($submission->data ?? [], $submission),
+                'data' => (object) $submission->dataWithFileLinks(now()->addDays(self::FILE_LINK_DAYS)),
             ] : null,
         ];
-    }
-
-    /**
-     * The answers with each "upload:{hash}" of the response's own files swapped for a signed link to it.
-     *
-     * @param  array<array-key, mixed>  $data
-     * @return array<array-key, mixed>
-     */
-    private static function linkFiles(array $data, Submission $submission): array
-    {
-        $uploads = $submission->uploads->keyBy('hash');
-        array_walk_recursive($data, function (mixed &$value) use ($uploads) {
-            $hash = Upload::hashFrom($value);
-            if ($hash && $uploads->has($hash)) {
-                $value = URL::temporarySignedRoute('files.upload', now()->addDays(self::FILE_LINK_DAYS), ['upload' => $hash]);
-            }
-        });
-
-        return $data;
     }
 
     /**

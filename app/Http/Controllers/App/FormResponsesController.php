@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Public\FilesController;
 use App\Jobs\ExportResponses;
 use App\Models\Form;
 use App\Models\Submission;
 use App\Models\Upload;
 use App\Support\AttachmentsExport;
+use App\Support\Audit;
 use App\Support\ResponsesExport;
 use App\Support\ResponsesQuery;
 use App\Support\SubmissionFilters;
@@ -41,9 +43,6 @@ class FormResponsesController extends Controller
 {
     /** Rows per page. */
     const PER_PAGE = 25;
-
-    /** How long a file's signed link works, in minutes. */
-    const FILE_LINK_MINUTES = 5;
 
     /** Columns that aren't questions, and can be sorted on. */
     const SORTS = ['number', 'submitted'];
@@ -147,30 +146,26 @@ class FormResponsesController extends Controller
         return $this->jsonSuccess(__("We're gathering the attachments. We'll email :email a download link when they're ready.", ['email' => $request->user()->email]));
     }
 
-    /** A file of a response's answer: once access is checked, off to a link that works for a few minutes (Public\FilesController). */
-    public function file(Request $request, Form $form, Submission $submission): RedirectResponse
+    /**
+     * A file of a response's answer, by its question and place (export links), once access is checked: sent through
+     * this link for as long as the viewer is signed in (Public\FilesController::send), never a link that runs out.
+     */
+    public function file(Request $request, Form $form, Submission $submission): BinaryFileResponse|RedirectResponse
     {
         Gate::authorize('view', $form);
 
-        $question = (string) $request->query('question');
-        $index = (int) $request->query('file');
-        $file = $submission->file($question, $index);
+        $file = $submission->file((string) $request->query('question'), (int) $request->query('file'));
         abort_unless($file, 404);
 
-        // kept in storage, or in the answer itself (signatures, older responses)
-        return redirect()->away(isset($file['upload'])
-            ? URL::temporarySignedRoute('files.upload', now()->addMinutes(self::FILE_LINK_MINUTES), ['upload' => $file['upload']->hash])
-            : URL::temporarySignedRoute('files.response', now()->addMinutes(self::FILE_LINK_MINUTES), [
-                'submission' => $submission->hash, 'question' => $question, 'file' => $index,
-            ]));
+        return FilesController::send($file['upload']);
     }
 
-    /** A file sent with a response, by its upload (the side panel shows files this way): off to a link that works for a few minutes. */
-    public function upload(Form $form, Submission $submission, Upload $upload): RedirectResponse
+    /** A file sent with a response, by its upload (the side panel and its players show files this way), once access is checked. */
+    public function upload(Form $form, Submission $submission, Upload $upload): BinaryFileResponse|RedirectResponse
     {
         Gate::authorize('view', $form);
 
-        return redirect()->away(URL::temporarySignedRoute('files.upload', now()->addMinutes(self::FILE_LINK_MINUTES), ['upload' => $upload->hash]));
+        return FilesController::send($upload);
     }
 
     /** One response, for the side panel (JSON); opened as a page, it's the table with the panel open on it. */
@@ -220,6 +215,7 @@ class FormResponsesController extends Controller
         $count = $form->submissions()->whereIn('hash', $data['responses'])
             ->{$archive ? 'active' : 'archived'}()
             ->update(['archived_at' => $archive ? now() : null]);
+        Audit::record($archive ? 'responses.archived' : 'responses.restored', $form, ['responses' => $count]);
 
         // back to the view it came from, without the panel that was open
         $this->redirect = $this->withoutPanel(url()->previous());
@@ -254,6 +250,7 @@ class FormResponsesController extends Controller
             'flagged_by' => $flag ? $request->user()->id : null,
             'flagged_at' => $flag ? now() : null,
         ]);
+        Audit::record('responses.flagged', $form, ['responses' => $count, 'flag' => $flag ? $group->flag($flag)['label'] : null]);
 
         if (count($data['responses']) === 1 && $request->boolean('inline')) {
             $submission = $form->submissions()->with('flagger')->where('hash', $data['responses'][0])->first();
@@ -299,6 +296,7 @@ class FormResponsesController extends Controller
         // their files go first, from wherever they're kept
         Upload::withoutGlobalScopes()->where('form_id', $form->id)->whereNotNull('submission_id')->lazyById()->each->delete();
         $count = DB::transaction(fn () => $form->submissions()->delete());
+        Audit::record('responses.purged', $form, ['responses' => $count]);
         $this->redirect = route('forms.responses', $form);
 
         return $this->jsonSuccess(trans_choice(':count response deleted|:count responses deleted', $count));

@@ -14,8 +14,8 @@ use Throwable;
  *
  * Where uploaded files are kept, and how to reach them: on this server (local, storage/app/private/uploads), in an
  * Amazon S3 bucket (or any S3-compatible store, through its endpoint) or in a Cloudflare R2 bucket. An admin picks one
- * and enters its details in the app (Admin › Settings › Storage; stored encrypted in Settings), over the .env defaults
- * (config/surveyr.php `uploads`). New uploads go to the chosen one; each upload remembers where it went, so earlier
+ * and enters its details in the app (Admin › Settings › Storage › Private storage; stored encrypted in Settings); this server
+ * until then. New uploads go to the chosen one; each upload remembers where it went, so earlier
  * files stay readable after a switch, as long as that storage's details are kept. Nothing is public: files are seen
  * through short-lived signed links only.
  */
@@ -38,7 +38,7 @@ class FileStorage
     /** The storage new uploads go to. */
     public static function active(): string
     {
-        $driver = Settings::get('storage.driver', config('surveyr.uploads.disk', 'local'));
+        $driver = Settings::get('storage.driver');
 
         return in_array($driver, self::DRIVERS, true) ? $driver : 'local';
     }
@@ -83,13 +83,13 @@ class FileStorage
     }
 
     /**
-     * A storage's details: those saved in the app, over the .env defaults.
+     * A storage's details, as saved in the app.
      *
      * @return array<string, mixed>
      */
     public static function details(string $driver): array
     {
-        return array_merge(config("surveyr.uploads.{$driver}", []), array_filter((array) Settings::get("storage.{$driver}", []), fn ($value) => $value !== null && $value !== ''));
+        return array_filter((array) Settings::get("storage.{$driver}", []), fn ($value) => $value !== null && $value !== '');
     }
 
     /**
@@ -155,7 +155,7 @@ class FileStorage
     }
 
     /** What went wrong, in a line: the storage's own message (a wrong key, no such bucket), or the root cause. */
-    private static function reason(Throwable $exception): string
+    public static function reason(Throwable $exception): string
     {
         $chain = [];
         for ($current = $exception; $current; $current = $current->getPrevious()) {

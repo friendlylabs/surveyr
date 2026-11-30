@@ -56,9 +56,10 @@ class AttachmentsExportTest extends TestCase
         return Form::factory()->in($this->workspace)->create(['user_id' => $this->owner->id, 'title' => 'Water access', 'content' => ['pages' => [['name' => 'page1', 'elements' => $elements]]]]);
     }
 
-    private function dataUrl(string $type, string $bytes): string
+    /** Stores a file sent with the response; returns how its answer refers to it. */
+    private function stored(Submission $response, string $name, string $bytes, string $type = 'image/png'): string
     {
-        return "data:{$type};base64,".base64_encode($bytes);
+        return Upload::factory()->sentWith($response)->stored($bytes)->create(['name' => $name, 'type' => $type])->reference();
     }
 
     /**
@@ -94,8 +95,11 @@ class AttachmentsExportTest extends TestCase
 
     public function test_the_attachments_are_zipped_by_response_and_question_with_a_manifest(): void
     {
-        Submission::factory()->to($this->form)->create(['data' => ['village' => 'Kongwa', 'photo' => [['name' => 'well.png', 'type' => 'image/png', 'content' => $this->dataUrl('image/png', 'PNG1')]]]]);
-        Submission::factory()->to($this->form)->create(['data' => ['sign' => $this->dataUrl('image/png', 'SIGN'), 'photo' => [
+        $first = Submission::factory()->to($this->form)->create();
+        $first->update(['data' => ['village' => 'Kongwa', 'photo' => [['name' => 'well.png', 'type' => 'image/png', 'content' => $this->stored($first, 'well.png', 'PNG1')]]]]);
+        // a signature pad's answer is its upload's reference itself
+        $second = Submission::factory()->to($this->form)->create();
+        $second->update(['data' => ['sign' => $this->stored($second, 'sign.png', 'SIGN'), 'photo' => [
             ['name' => 'old.jpg', 'content' => 'https://legacy.example/storage/old.jpg'],
         ]]]);
         Submission::factory()->to($this->form)->create(['data' => ['village' => 'No files']]);
@@ -134,21 +138,19 @@ class AttachmentsExportTest extends TestCase
         $submission = Submission::factory()->to($form)->create();
         $kept = Upload::factory()->sentWith($submission)->stored('WEBM1')->create(['name' => 'story.webm', 'type' => 'audio/webm']);
         $submission->update(['data' => ['story' => [['name' => 'story.webm', 'type' => 'audio/webm', 'content' => $kept->reference(), 'duration' => 4.2]]]]);
-        // a legacy recording kept in the answer as a data URL
-        Submission::factory()->to($form)->create(['data' => ['story' => $this->dataUrl('audio/webm', 'WEBM2')]]);
 
         $entries = $this->exported($form);
 
         $this->assertSame('WEBM1', $entries['RSP-1/story/story.webm']);
-        $this->assertSame('WEBM2', $entries['RSP-2/story/story.webm']);
     }
 
     public function test_files_in_a_dynamic_panel_get_a_folder_per_entry(): void
     {
         $form = $this->formWith([['type' => 'paneldynamic', 'name' => 'household', 'templateElements' => [['type' => 'file', 'name' => 'photo']]]]);
-        Submission::factory()->to($form)->create(['data' => ['household' => [
-            ['photo' => [['name' => 'a.png', 'content' => $this->dataUrl('image/png', 'A')]]],
-            ['photo' => [['name' => 'b.png', 'content' => $this->dataUrl('image/png', 'B')]]],
+        $response = Submission::factory()->to($form)->create();
+        $response->update(['data' => ['household' => [
+            ['photo' => [['name' => 'a.png', 'content' => $this->stored($response, 'a.png', 'A')]]],
+            ['photo' => [['name' => 'b.png', 'content' => $this->stored($response, 'b.png', 'B')]]],
         ]]]);
 
         $entries = $this->exported($form);
@@ -159,8 +161,10 @@ class AttachmentsExportTest extends TestCase
 
     public function test_only_the_ticked_responses_attachments_are_exported(): void
     {
-        $ticked = Submission::factory()->to($this->form)->create(['data' => ['photo' => [['name' => 'a.png', 'content' => $this->dataUrl('image/png', 'A')]]]]);
-        Submission::factory()->to($this->form)->create(['data' => ['photo' => [['name' => 'b.png', 'content' => $this->dataUrl('image/png', 'B')]]]]);
+        $ticked = Submission::factory()->to($this->form)->create();
+        $ticked->update(['data' => ['photo' => [['name' => 'a.png', 'content' => $this->stored($ticked, 'a.png', 'A')]]]]);
+        $other = Submission::factory()->to($this->form)->create();
+        $other->update(['data' => ['photo' => [['name' => 'b.png', 'content' => $this->stored($other, 'b.png', 'B')]]]]);
 
         $entries = $this->exported($this->form, ['responses' => [$ticked->hash]]);
 

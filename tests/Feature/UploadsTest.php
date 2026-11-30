@@ -13,6 +13,7 @@ use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -55,6 +56,12 @@ class UploadsTest extends TestCase
         return $this->postJson(route('public.forms.upload', $form ?? $this->form), ['file' => $file])->assertOk()->assertJsonPath('success', true)->json();
     }
 
+    /** What a file response sent: the bytes of the file it points at. */
+    private function sent(TestResponse $response): string
+    {
+        return file_get_contents($response->baseResponse->getFile()->getPathname());
+    }
+
     private function answer(string $content, string $name = 'well.png'): array
     {
         return [['name' => $name, 'type' => 'image/png', 'content' => $content]];
@@ -71,12 +78,35 @@ class UploadsTest extends TestCase
         $this->assertStringNotContainsString('well.png', $upload->path);
 
         $preview = $this->get($json['preview'])->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
-        $this->assertSame('PNGDATA', $preview->streamedContent());
+        $this->assertSame('PNGDATA', $this->sent($preview));
 
         // the link is signed and doesn't last
         $this->get(route('files.upload', $upload->hash))->assertForbidden();
         $this->travel(2)->hours();
         $this->get($json['preview'])->assertForbidden();
+    }
+
+    public function test_a_signature_is_uploaded_and_claimed_like_a_file_and_an_answer_holding_a_file_as_text_is_refused(): void
+    {
+        $content = $this->form->content;
+        $content['pages'][0]['elements'][] = ['type' => 'signaturepad', 'name' => 'sign'];
+        $this->form->update(['content' => $content]);
+        $signature = $this->upload('sign.png', 'SIGN')['content'];
+
+        // a file written into the answer as text, a signature or a file's, is refused and nothing is kept
+        foreach ([['sign' => 'data:image/png;base64,U0lHTg=='], ['photo' => $this->answer('data:image/png;base64,UE5H')]] as $data) {
+            $this->postJson(route('public.forms.submit', $this->form), ['data' => $data])->assertStatus(422);
+        }
+        $this->assertSame(0, Submission::withoutGlobalScopes()->count());
+
+        // the signature pad's answer is its upload's reference, claimed by the response; another's reference is dropped
+        $this->postJson(route('public.forms.submit', $this->form), ['data' => ['sign' => $signature, 'village' => 'Kongwa']])->assertOk();
+        $submission = Submission::withoutGlobalScopes()->sole();
+        $this->assertSame($signature, $submission->data['sign']);
+        $this->assertSame([Upload::hashFrom($signature)], $submission->uploads()->pluck('hash')->all());
+
+        $this->postJson(route('public.forms.submit', $this->form), ['data' => ['sign' => $signature]])->assertOk();
+        $this->assertArrayNotHasKey('sign', Submission::withoutGlobalScopes()->latest('id')->first()->data);
     }
 
     public function test_uploads_follow_the_forms_state_and_the_size_limit(): void
@@ -87,10 +117,21 @@ class UploadsTest extends TestCase
         $locked = Form::factory()->in($this->workspace)->create(['access_code' => 'river42']);
         $this->postJson(route('public.forms.upload', $locked), ['file' => UploadedFile::fake()->create('a.pdf', 10)])->assertForbidden();
 
-        config(['surveyr.uploads.max_kb' => 5]);
-        $this->postJson(route('public.forms.upload', $this->form), ['file' => UploadedFile::fake()->create('big.pdf', 50)])->assertStatus(422)->assertJsonValidationErrors('file');
-
+        // the install's limits (Admin › Settings › Storage › Limits): size, kinds of file, and never one that could run
+        Settings::put('uploads.max_kb', 5);
+        Settings::put('uploads.groups', ['documents']);
+        Settings::put('uploads.extensions', ['kml']);
+        $upload = fn (string $name, int $kb = 1) => $this->postJson(route('public.forms.upload', $this->form), ['file' => UploadedFile::fake()->create($name, $kb)]);
+        $upload('big.pdf', 50)->assertStatus(422)->assertJsonValidationErrors('file');
+        $upload('clip.mp4')->assertStatus(422)->assertJsonValidationErrors('file');
+        $upload('page.html')->assertStatus(422)->assertJsonValidationErrors('file');
         $this->assertSame(0, Upload::withoutGlobalScopes()->count());
+
+        // a document, the install's own extension, and a recording (always accepted) go through
+        $upload('report.pdf')->assertOk();
+        $upload('route.kml')->assertOk();
+        $upload('story.webm')->assertOk();
+        $this->assertSame(3, Upload::withoutGlobalScopes()->count());
     }
 
     public function test_sending_the_response_claims_the_uploads_this_browser_made_and_drops_the_rest(): void
@@ -114,7 +155,7 @@ class UploadsTest extends TestCase
         $this->assertSame([], Submission::withoutGlobalScopes()->latest('id')->first()->data['photo']);
     }
 
-    public function test_the_team_sees_a_sent_file_through_the_app_then_a_signed_link(): void
+    public function test_the_team_sees_a_sent_file_through_the_app(): void
     {
         $content = $this->upload()['content'];
         $this->postJson(route('public.forms.submit', $this->form), ['data' => ['photo' => $this->answer($content)]])->assertOk();
@@ -126,9 +167,7 @@ class UploadsTest extends TestCase
             route('forms.responses.file', [$this->form, $submission, 'question' => 'photo', 'file' => 0]),
             route('forms.responses.upload', [$this->form, $submission, $upload]),
         ] as $link) {
-            $signed = $this->actingAs($this->owner)->get($link)->assertRedirect()->headers->get('Location');
-            $this->assertStringContainsString(route('files.upload', $upload->hash), $signed);
-            $this->assertSame('PNGDATA', $this->get($signed)->assertOk()->streamedContent());
+            $this->assertSame('PNGDATA', $this->sent($this->actingAs($this->owner)->get($link)->assertOk()));
         }
 
         // someone who can't see the form gets nothing; an upload of another response isn't found through this one
@@ -175,7 +214,7 @@ class UploadsTest extends TestCase
 
         [$old, $new] = Upload::withoutGlobalScopes()->orderBy('id')->get()->all();
         $this->assertSame(['local', 'r2'], [$old->disk, $new->disk]);
-        $this->assertSame('OLD', $this->get($before['preview'])->assertOk()->streamedContent());
+        $this->assertSame('OLD', $this->sent($this->get($before['preview'])->assertOk()));
     }
 
     public function test_uploads_never_sent_are_pruned_with_their_files_after_a_day(): void
@@ -216,6 +255,6 @@ class UploadsTest extends TestCase
 
         $this->assertSame('STORED', $upload->storage()->get($upload->path));
         $signed = URL::temporarySignedRoute('files.upload', now()->addMinutes(5), ['upload' => $upload->hash]);
-        $this->assertSame('STORED', $this->get($signed)->streamedContent());
+        $this->assertSame('STORED', $this->sent($this->get($signed)));
     }
 }

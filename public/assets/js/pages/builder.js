@@ -94,9 +94,12 @@
   applyTheme();
   document.addEventListener("pc:theme", applyTheme);
 
-  // the Preview tab shows the form without its title, as the preview page does (the page head already names it)
+  // the Preview tab shows the form without its title, as the preview page does (the page head already names it), and
+  // keeps any file, signature or recording in this browser tab only
   creator.onSurveyInstanceCreated.add((_, options) => {
-    if (options.area === "preview-tab") options.survey.showTitle = false;
+    if (options.area !== "preview-tab") return;
+    options.survey.showTitle = false;
+    surveyjs.previewUploads(options.survey);
   });
 
   creator.onModified.add(() => {

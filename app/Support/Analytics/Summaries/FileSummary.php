@@ -6,8 +6,7 @@ namespace App\Support\Analytics\Summaries;
  * FileSummary
  *
  * A file question: how many responses sent files, how many files in all, by type (extension), and the latest LATEST
- * files with the response they came in, for links (FormResponsesController@file). Older answers holding one file as a
- * data URL count as one file.
+ * files with the response they came in, for links (FormResponsesController@file). Recordings count the same way.
  */
 class FileSummary extends Summary
 {
@@ -26,7 +25,7 @@ class FileSummary extends Summary
     /** {@inheritDoc} */
     protected function collect(mixed $value, array $data, array $response): bool
     {
-        $files = is_string($value) ? [['name' => '', 'type' => preg_match('#^data:([^;,]+)#', $value, $mime) ? $mime[1] : '']] : (is_array($value) && array_is_list($value) ? array_filter($value, 'is_array') : []);
+        $files = is_array($value) && array_is_list($value) ? array_filter($value, 'is_array') : [];
         if (! $files) {
             return false;
         }
