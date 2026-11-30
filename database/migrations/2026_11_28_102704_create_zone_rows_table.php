@@ -16,7 +16,8 @@ return new class extends Migration
             $table->double('position');
             $table->json('cells')->comment('{column key: value}, empty cells left out');
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
             $table->unique(['sheet_id', 'hash']);
             $table->index(['sheet_id', 'position']);
         });

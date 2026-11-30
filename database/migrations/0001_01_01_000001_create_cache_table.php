@@ -6,9 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** The cache store and its locks. */
     public function up(): void
     {
         Schema::create('cache', function (Blueprint $table) {

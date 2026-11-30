@@ -13,6 +13,7 @@ return new class extends Migration
             $table->id();
             $table->char('hash', 20)->unique()->comment('public route key, used in urls in place of the id');
             $table->string('name');
+            $table->string('locale', 10)->nullable();
             $table->foreignId('owner_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('created_at')->useCurrent();
             $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
@@ -30,7 +31,7 @@ return new class extends Migration
         });
 
         Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('current_workspace_id')->nullable()->after('role_id')->constrained('workspaces')->nullOnDelete();
+            $table->foreign('current_workspace_id')->references('id')->on('workspaces')->nullOnDelete();
         });
     }
 
@@ -41,7 +42,6 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->dropForeign(['current_workspace_id']);
-            $table->dropColumn('current_workspace_id');
         });
 
         Schema::dropIfExists('workspace_user');

@@ -16,7 +16,8 @@ return new class extends Migration
             $table->string('alias', 40)->comment('the form\'s name in SurveyQL queries');
             $table->json('filters')->nullable()->comment('App\Support\SubmissionFilters shape: from, to, rules');
             $table->unsignedInteger('position')->default(0);
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
 
             $table->unique(['report_id', 'form_id']);
             $table->unique(['report_id', 'alias']);

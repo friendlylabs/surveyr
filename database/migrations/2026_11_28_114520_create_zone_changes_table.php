@@ -6,17 +6,17 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /** A sheet's saved changes. */
+    /** A zone's saved changes. */
     public function up(): void
     {
         Schema::create('zone_changes', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('sheet_id')->constrained('zone_sheets')->cascadeOnDelete();
+            $table->foreignId('zone_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('version');
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            $table->json('ops')->comment('the applied ops, as the sheet library writes them');
-            $table->timestamp('created_at')->nullable();
-            $table->unique(['sheet_id', 'version']);
+            $table->json('ops')->comment('the applied ops, as the sheet library writes them (each names its sheet)');
+            $table->timestamp('created_at')->useCurrent();
+            $table->unique(['zone_id', 'version']);
         });
     }
 

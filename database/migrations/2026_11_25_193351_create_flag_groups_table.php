@@ -17,7 +17,8 @@ return new class extends Migration
             $table->string('name', 50);
             $table->string('description', 300)->nullable();
             $table->json('flags')->comment('list of {key, label, color}');
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
     }
 

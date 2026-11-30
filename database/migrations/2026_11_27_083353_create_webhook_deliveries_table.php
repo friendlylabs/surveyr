@@ -24,7 +24,8 @@ return new class extends Migration
             $table->string('error', 500)->nullable()->comment('why the last attempt failed, when it did');
             $table->unsignedInteger('duration_ms')->nullable()->comment('how long the last attempt took');
             $table->timestamp('delivered_at')->nullable();
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
 
             $table->index(['form_id', 'created_at']);
         });

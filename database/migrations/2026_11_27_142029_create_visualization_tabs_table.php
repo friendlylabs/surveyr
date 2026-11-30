@@ -16,7 +16,8 @@ return new class extends Migration
             $table->foreignId('form_id')->constrained()->cascadeOnDelete();
             $table->string('name', 80);
             $table->unsignedInteger('position')->default(0);
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
 
             $table->index(['form_id', 'position']);
         });

@@ -15,7 +15,8 @@ return new class extends Migration
             $table->foreignId('zone_id')->constrained()->cascadeOnDelete();
             $table->string('sheet', 100)->nullable()->comment('the ?sheet= the form asks for; null for the whole zone');
             $table->json('columns')->comment('the column names the form reads: value, label, filter, sort and unique-value columns');
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
             $table->unique(['form_id', 'zone_id', 'sheet']);
             $table->index('zone_id');
         });

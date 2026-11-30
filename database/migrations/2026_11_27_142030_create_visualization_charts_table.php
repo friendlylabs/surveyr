@@ -19,7 +19,8 @@ return new class extends Migration
             $table->string('kind', 20)->comment('question | grouped');
             $table->string('title', 160)->nullable()->comment('shown in place of the question title');
             $table->json('rules')->comment('visual, sort, limit and what it charts, see App\Support\Analytics\ChartRules');
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
 
             $table->index(['tab_id', 'position']);
         });

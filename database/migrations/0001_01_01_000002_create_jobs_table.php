@@ -6,9 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** The queue: jobs, batches and failures. */
     public function up(): void
     {
         Schema::create('jobs', function (Blueprint $table) {

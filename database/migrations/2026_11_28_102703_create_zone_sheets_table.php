@@ -18,7 +18,8 @@ return new class extends Migration
             $table->json('columns')->comment('ordered list of {key, name, type, options?, width?, public}');
             $table->unsignedTinyInteger('frozen_columns')->default(0);
             $table->unsignedInteger('version')->default(1);
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
             $table->unique(['zone_id', 'name']);
         });
     }

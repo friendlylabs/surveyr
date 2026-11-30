@@ -7,19 +7,19 @@ use Laravel\Passkeys\Passkeys;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** People's passkeys. */
     public function up(): void
     {
         Schema::create('passkeys', function (Blueprint $table) {
             $table->id();
+            $table->char('hash', 20)->unique()->comment('public route key, used in urls in place of the id');
             $table->foreignIdFor(Passkeys::userModel(), 'user_id')->constrained()->cascadeOnDelete();
             $table->string('name');
             $table->string('credential_id')->unique();
             $table->json('credential');
             $table->timestamp('last_used_at')->nullable();
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
             $table->index('user_id');
         });
     }

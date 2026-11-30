@@ -18,7 +18,8 @@ return new class extends Migration
             $table->string('name', 120);
             $table->string('description', 300)->nullable();
             $table->json('filters')->comment('{from, to, rules: [{question, operator, value}]}, see App\Support\SubmissionFilters');
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
 
             $table->index(['form_id', 'name']);
         });

@@ -20,7 +20,8 @@ return new class extends Migration
             $table->string('name')->comment('the file name it was uploaded with');
             $table->string('type', 150)->comment('its media type');
             $table->unsignedBigInteger('size')->comment('bytes');
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
 
             $table->index(['submission_id', 'created_at']);
         });

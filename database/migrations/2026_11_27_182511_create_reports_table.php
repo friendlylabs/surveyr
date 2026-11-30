@@ -22,7 +22,8 @@ return new class extends Migration
             $table->json('queries')->nullable()->comment('named SurveyQL expressions the text can use');
             $table->json('answers')->nullable()->comment('the text\'s query answers when it was published, for the public link');
             $table->char('share_key', 20)->nullable()->unique()->comment('the public link\'s key; null when it is off');
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
     }
 

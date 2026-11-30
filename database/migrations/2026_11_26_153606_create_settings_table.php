@@ -13,7 +13,8 @@ return new class extends Migration
             $table->id();
             $table->string('key', 100)->unique()->comment('dot name, e.g. storage.driver');
             $table->text('value')->comment('encrypted JSON');
-            $table->timestamps();
+            $table->timestamp('created_at')->useCurrent();
+            $table->timestamp('updated_at')->useCurrent()->useCurrentOnUpdate();
         });
     }
 
