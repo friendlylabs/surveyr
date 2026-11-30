@@ -1,20 +1,15 @@
 <?php
 
 use App\Http\Controllers\Public\FilesController;
+use App\Http\Controllers\Public\FormAssetsController;
 use App\Http\Controllers\Public\FormsController;
 use App\Http\Controllers\Public\ReportsController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/app/dashboard');
 
-// forms as respondents reach them
+// a form's images first: their address sits under the form's
+Route::prefix('form')->group(fn () => FormAssetsController::routes());
 Route::prefix('form')->group(fn () => FormsController::routes());
-
-// reports shared by their public link
 Route::prefix('report')->group(fn () => ReportsController::routes());
-
-// legacy's other address for a zone's public link
-Route::get('/p/zones/show/{code}', fn (string $code) => redirect()->route('zones.public', ['code' => $code] + request()->query()));
-
-// uploaded files, through short-lived signed URLs only
 Route::prefix('files')->group(fn () => FilesController::routes());
