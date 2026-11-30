@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -25,7 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => route('auth.login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
-        $middleware->alias(['workspace' => ResolveCurrentWorkspace::class]);
+        // abilities: an API token must carry every ability named (Sanctum)
+        $middleware->alias(['workspace' => ResolveCurrentWorkspace::class, 'abilities' => CheckAbilities::class]);
         $middleware->web(append: [SetLocale::class, EnsureAccountIsActive::class]);
         // the workspace is set before route bindings resolve, so {form} / {space} only find this workspace's records
         $middleware->prependToPriorityList(SubstituteBindings::class, ResolveCurrentWorkspace::class);

@@ -1,10 +1,9 @@
 /**
  * pages/profile.js — the profile page's security sections (app/profile/index): two-factor authentication, browser
- * sessions and passkeys. Endpoints come from #profilePage's data-* attributes.
+ * sessions (with the Collect app's devices) and passkeys. Endpoints come from #profilePage's data-* attributes.
  *
- * Every one of them sits behind Laravel's password.confirm middleware, which answers 423 once the confirmation
- * has lapsed (auth.password_timeout). guarded(action) runs an action; on a 423 it opens #confirmPassword and runs
- * the same action again once the password is confirmed, so the user never leaves the page.
+ * Every one of them sits behind Laravel's password.confirm middleware; they run through pcAccount.guarded()
+ * (pages/account.js), which asks for the password in place on a 423 and runs the action again.
  * Profile information and password are plain submitForm() forms and need nothing here.
  */
 (function () {
@@ -12,53 +11,8 @@
   if (!page) return;
   const urls = page.dataset;
 
-  /* ---------- password confirmation ---------- */
-  let pending = null;
-  const confirmModal = document.getElementById("confirmPassword");
-  const confirmForm = confirmModal.querySelector("form");
-  confirmForm.removeAttribute("onsubmit");
-  confirmForm.addEventListener("submit", (e) =>
-    submitForm(e, (data, response) => {
-      if (!(response.ok && data.success)) return toast.error({ message: data.message });
-      const retry = pending; // before close: pc:close drops the pending action
-      pcModal.close("confirmPassword");
-      if (retry) retry();
-    })
-  );
-  confirmModal.addEventListener("pc:close", () => (pending = null));
-
-  class ConfirmRequired extends Error {}
-
-  /** Fetch that turns a 423 into ConfirmRequired; anything else not ok becomes an Error with the server's message. */
-  async function call(url, options = {}) {
-    const res = await pc.jsonFetch(url, options);
-    if (res.status === 423) throw new ConfirmRequired();
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.message || pc.t("Something went wrong. Try again."));
-      err.data = data;
-      throw err;
-    }
-    return data;
-  }
-
-  /** Run action(); a 423 asks for the password, then runs it again. button (optional) shows the loading state. */
-  async function guarded(action, button) {
-    if (button) buttonState(button, "loading");
-    try {
-      return await action();
-    } catch (err) {
-      if (err instanceof ConfirmRequired || err.confirmRequired) {
-        pending = () => guarded(action, button);
-        pcModal.open("confirmPassword");
-        return;
-      }
-      if (err.name === "NotAllowedError" || err.name === "AbortError") return; // passkey prompt dismissed
-      toast.error({ message: err.message });
-    } finally {
-      if (button && document.body.contains(button)) buttonState(button, "reset");
-    }
-  }
+  // the password confirmation and fetch helpers every signed-in page shares (pages/account.js)
+  const { call, guarded } = window.pcAccount;
 
   const confirm = (options) => pcDialog.confirm(options).then(({ isConfirmed }) => isConfirmed);
 
@@ -181,13 +135,35 @@
       }, button);
     }
 
-    if (!(await confirm({ title: pc.t("Log out this device?"), text: pc.t("It's signed out straight away."), icon: "warning", confirmButtonText: pc.t("Log out") }))) return;
+    // a device's sessions (all of them, or on this device the older ones), by its key
+    const older = button.dataset.sessionAction === "older";
+    const question = older
+      ? { title: pc.t("End this device's older sessions?"), text: pc.t("Earlier sign-ins on this browser are signed out; this one carries on."), icon: "warning", confirmButtonText: pc.t("End them") }
+      : { title: pc.t("Log out this device?"), text: pc.t("Every sign-in on it is signed out straight away."), icon: "warning", confirmButtonText: pc.t("Log out") };
+    if (!(await confirm(question))) return;
     guarded(async () => {
-      const data = await call(urls.sessionDestroy.replace("__ID__", encodeURIComponent(button.dataset.sessionId)), { method: "POST" });
-      button.closest("[data-session-row]").remove();
+      const data = await call(urls.sessionDestroy.replace("__ID__", encodeURIComponent(button.dataset.sessionDevice)), { method: "POST" });
       toast.success({ message: data.message });
+      if (older) setTimeout(() => location.reload(), 800);
+      else button.closest("[data-session-row]").remove();
     }, button);
   });
+
+  /* ---------- Collect app devices, listed with the sessions ---------- */
+  const devices = document.getElementById("sessions");
+  if (devices) {
+    devices.addEventListener("click", async (e) => {
+      const button = e.target.closest("[data-device-action]");
+      if (!button) return;
+
+      if (!(await confirm({ title: pc.t("Sign this device out?"), text: pc.t("The Collect app there stops working until someone signs in again. Responses it hasn't sent yet stay on the device."), icon: "warning", confirmButtonText: pc.t("Sign out") }))) return;
+      guarded(async () => {
+        const data = await call(urls.deviceDestroy.replace("__ID__", encodeURIComponent(button.dataset.deviceId)), { method: "POST" });
+        button.closest("[data-device-row]").remove();
+        toast.success({ message: data.message });
+      }, button);
+    });
+  }
 
   /* ---------- passkeys ---------- */
   const passkeyForm = document.getElementById("passkeyForm");

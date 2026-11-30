@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\ExportResponses;
+use App\Models\ApiRequest;
 use App\Models\Upload;
 use App\Models\WebhookDelivery;
 use App\Models\ZoneChange;
@@ -13,8 +14,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // uploads whose response was never sent (Upload::prunable), with their files; webhook deliveries and zones' saved
-// change batches past their days
-Schedule::command('model:prune', ['--model' => [Upload::class, WebhookDelivery::class, ZoneChange::class]])->hourly();
+// change batches past their days; API calls past ApiRequest::KEEP_DAYS
+Schedule::command('model:prune', ['--model' => [Upload::class, WebhookDelivery::class, ZoneChange::class, ApiRequest::class, AuditLog::class]])->hourly();
 
 // background exports (and their emailed links) last a day
 Schedule::call(fn () => ExportResponses::prune())->hourly()->name('prune-exports');

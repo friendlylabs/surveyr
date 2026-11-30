@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkspaceRole;
+use App\Models\Concerns\HasApiKeys;
 use App\Models\Concerns\HasHash;
 use App\Notifications\ResetPassword;
 use App\Notifications\VerifyEmail;
@@ -23,14 +24,14 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 /**
  * User
  *
- * An account, with an install-wide role and one or more workspaces.
+ * An account, with an install-wide role and one or more workspaces; its personal API tokens (Sanctum) act as it.
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token', 'role_id', 'current_workspace_id', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasHash, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasApiKeys, HasFactory, HasHash, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /** Column types and casting. */
     protected function casts(): array

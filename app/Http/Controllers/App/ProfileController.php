@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -22,8 +23,8 @@ use Laravel\Passkeys\Http\Controllers\PasskeyRegistrationController;
  * ProfileController
  *
  * The signed-in user's own account (app/profile/index): profile information, password, two-factor authentication,
- * browser sessions and passkeys. Fortify's actions and controllers do the work; two-factor, passkeys and sessions
- * sit behind password.confirm, which the page answers with its confirm-password modal (a 423 from any of them).
+ * browser sessions, passkeys and the Collect app's devices (AppDevicesController). Fortify's actions and controllers do the work;
+ * two-factor, passkeys, sessions and devices sit behind password.confirm, which the page answers with its confirm-password modal (a 423 from any of them).
  */
 class ProfileController extends Controller
 {
@@ -36,6 +37,7 @@ class ProfileController extends Controller
         $this->passkeys = $this->passkeysEnabled ? $this->user->passkeys()->latest()->get() : collect();
         $this->sessionsListed = config('session.driver') === 'database';
         $this->sessions = $this->sessionsListed ? $this->sessions($request) : collect();
+        $this->devices = AppDevicesController::devicesOf($request);
 
         return view('app.profile.index', $this->data);
     }
@@ -48,6 +50,9 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $updater->update($user, $request->only('name', 'email', 'locale'));
+        if ($user->wasChanged('email')) {
+            Audit::record('account.email_changed', $user, ['email' => ['from' => $user->getPrevious()['email'] ?? null, 'to' => $user->email]], workspace: false);
+        }
 
         $mustConfirm = Features::enabled(Features::emailVerification()) && ! $user->hasVerifiedEmail();
         $this->redirect = $mustConfirm ? route('auth.verify-email') : url()->previous();
@@ -60,6 +65,7 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $updater->update($user, $request->only('current_password', 'password', 'password_confirmation'));
+        Audit::record('account.password_changed', $user, workspace: false);
 
         $this->otherSessions($request)?->delete();
 
@@ -68,49 +74,89 @@ class ProfileController extends Controller
         return $this->jsonSuccess(__('Password changed. Your other devices are signed out.'));
     }
 
-    /** Signs out one of the user's other devices; this device signs out through Log out instead. */
-    public function destroySession(Request $request, string $id)
+    /**
+     * Signs out a device: every other session from that browser and address (its key, deviceKey). On this device it
+     * ends only the older sessions; this one signs out through Log out instead.
+     */
+    public function destroySession(Request $request, string $device)
     {
-        if ($id === $request->session()->getId()) {
-            return $this->jsonError(__('That\'s this device. Use Log out in the account menu instead.'), 422);
-        }
+        $ids = $this->otherSessions($request)?->get(['id', 'user_agent', 'ip_address'])
+            ->filter(fn ($session) => self::deviceKey($session) === $device)->pluck('id');
 
-        if (! $this->otherSessions($request)?->where('id', $id)->delete()) {
+        if (! $ids || $ids->isEmpty()) {
             return $this->jsonError(__('That session has already ended'), 404);
         }
+        $this->otherSessions($request)->whereIn('id', $ids)->delete();
+        Audit::record('account.sessions_ended', $request->user(), ['sessions' => $ids->count()], workspace: false);
 
-        return $this->jsonSuccess(__('Device signed out'));
+        return $this->jsonSuccess(trans_choice(':count session signed out|:count sessions signed out', $ids->count(), ['count' => $ids->count()]));
     }
 
     /** Signs out every other device the user is signed in on. */
     public function destroyOtherSessions(Request $request)
     {
         $count = (int) $this->otherSessions($request)?->delete();
+        if ($count) {
+            Audit::record('account.sessions_ended', $request->user(), ['sessions' => $count], workspace: false);
+        }
 
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess($count ? trans_choice(':count other device signed out|:count other devices signed out', $count, ['count' => $count]) : __('No other devices were signed in'));
     }
 
-    /** The user's sessions, this device first: { id, current, ip_address, last_active, device }. */
+    /**
+     * The user's live sessions as devices (one browser at one address each, every sign-in there a session of its own),
+     * this device first, then the most recently active: { key, current, ip_address, last_active, device, mobile,
+     * sessions, others }; `others` counts the device's sessions besides this one.
+     */
     private function sessions(Request $request): Collection
     {
-        return DB::connection(config('session.connection'))
+        $currentId = $request->session()->getId();
+        // this request's own device: on a fresh sign-in (a "remember me" one, say) its session isn't stored until the
+        // response goes, so it's known by its browser and address too
+        $here = (object) ['user_agent' => (string) $request->userAgent(), 'ip_address' => $request->ip(), 'last_activity' => now()->getTimestamp()];
+        $hereKey = self::deviceKey($here);
+
+        $rows = DB::connection(config('session.connection'))
             ->table(config('session.table', 'sessions'))
             ->where('user_id', $request->user()->id)
             ->where('last_activity', '>=', self::liveSince())
             ->orderByDesc('last_activity')
-            ->get()
-            ->map(fn ($session) => (object) [
-                'id' => $session->id,
-                'current' => $session->id === $request->session()->getId(),
-                'ip_address' => $session->ip_address,
-                'last_active' => Carbon::createFromTimestamp($session->last_activity),
-                'device' => self::describeUserAgent($session->user_agent),
-                'mobile' => (bool) preg_match('/iPhone|iPad|Android|Mobile/', (string) $session->user_agent),
-            ])
+            ->get();
+
+        $devices = $rows->groupBy(fn ($session) => self::deviceKey($session));
+        if (! $devices->has($hereKey)) {
+            $devices->prepend(collect(), $hereKey);
+        }
+
+        return $devices->map(function (Collection $group, string $key) use ($currentId, $hereKey, $here) {
+            $current = $key === $hereKey || $group->contains('id', $currentId);
+            $latest = $current ? $here : $group->first();
+
+            return (object) [
+                'key' => $key,
+                'current' => $current,
+                'ip_address' => $latest->ip_address,
+                'last_active' => Carbon::createFromTimestamp($latest->last_activity),
+                'device' => self::describeUserAgent($latest->user_agent),
+                'mobile' => (bool) preg_match('/iPhone|iPad|Android|Mobile/', (string) $latest->user_agent),
+                'sessions' => $group->count(),
+                // this device's sessions besides the one in use (not stored yet on a fresh sign-in)
+                'others' => $current ? $group->where('id', '!=', $currentId)->count() : $group->count(),
+            ];
+        })
             ->sortByDesc('current')
             ->values();
+    }
+
+    /**
+     * A device's key: its browser and address, hashed, so the page names devices without showing session ids (which
+     * are what the session cookie carries).
+     */
+    private static function deviceKey(object $session): string
+    {
+        return substr(hash('sha256', $session->user_agent.'|'.$session->ip_address), 0, 20);
     }
 
     /** The user's sessions on other devices, as a query; null when sessions aren't kept in the database. */
@@ -195,7 +241,9 @@ class ProfileController extends Controller
             }
 
             Route::post('/sessions/others/logout', [self::class, 'destroyOtherSessions'])->name('profile.sessions.destroy-others');
-            Route::post('/sessions/{id}/logout', [self::class, 'destroySession'])->name('profile.sessions.destroy');
+            Route::post('/sessions/{device}/logout', [self::class, 'destroySession'])->name('profile.sessions.destroy');
+
+            AppDevicesController::routes();
         });
     }
 }

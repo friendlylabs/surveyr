@@ -2,13 +2,20 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\Api\V2\SignInController;
+use App\Http\Middleware\LogApiRequest;
+use App\Http\Middleware\ResolveApiWorkspace;
 use App\Listeners\AuditSecurityEvents;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
+use App\Support\Api\LlmsText;
 use App\Support\CurrentWorkspace;
 use App\Support\Workspaces;
 use App\View\Components\AppLayout;
 use App\View\Components\AuthLayout;
 use App\View\Components\PublicLayout;
+use Dedoc\Scramble\CacheableGenerator;
+use Dedoc\Scramble\Scramble;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -19,7 +26,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Features;
+use Laravel\Sanctum\Sanctum;
 
 /**
  * AppServiceProvider
@@ -28,6 +37,9 @@ use Laravel\Fortify\Features;
  */
 class AppServiceProvider extends ServiceProvider
 {
+    /** API calls each token may make a minute. */
+    const API_PER_MINUTE = 120;
+
     /**
      * Register any application services.
      */
@@ -58,9 +70,20 @@ class AppServiceProvider extends ServiceProvider
         // sign-ins and account security changes go in the audit trail
         Event::subscribe(AuditSecurityEvents::class);
 
+        // API tokens with a public hash (App\Models\PersonalAccessToken)
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
         // zones' public links: roomy, since a school's respondents share one address and SurveyJS asks again for
         // every dropdown that depends on another answer; answers come from the published file, so they're cheap
         RateLimiter::for('zones', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+
+        // the API: per token, so one busy integration doesn't slow the others
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(self::API_PER_MINUTE)
+            ->by('token:'.($request->user()?->currentAccessToken()?->getKey() ?? $request->ip())));
+
+        // the Collect app signing in: a few tries a minute per address (or code) and network
+        RateLimiter::for('api-sign-in', fn (Request $request) => Limit::perMinute(5)
+            ->by(Str::lower((string) ($request->input('email') ?? 'code')).'|'.$request->ip()));
     }
 
     /**
@@ -83,6 +106,20 @@ class AppServiceProvider extends ServiceProvider
         // the app: forms, spaces, profile, ...
         Route::middleware($member)->prefix('app')->group(base_path('routes/app.php'));
 
+        // the Collect app signing in on a device, before it has a token
+        Route::middleware('api')->prefix('api/v2/auth')->name('api.v2.auth.')->group(fn () => SignInController::routes());
+
+        // the API: a token (personal or integration key), its workspace, its own rate limit, every call noted
+        Route::middleware(['api', LogApiRequest::class, 'auth:sanctum', ResolveApiWorkspace::class, 'throttle:api'])
+            ->prefix('api/v2')->name('api.v2.')->group(base_path('routes/api_v2.php'));
+
+        // the API docs as one Markdown file for language models (llms.txt), beside the docs page and behind the same access
+        Route::get('docs/api/llms.txt', fn (CacheableGenerator $generator) => response(
+            LlmsText::from($generator(Scramble::getGeneratorConfig('default')), url('docs/api.json')),
+            200,
+            ['Content-Type' => 'text/markdown; charset=UTF-8'],
+        ))->middleware(config('scramble.middleware'))->name('docs.api.llms');
+
         // no session or cookies: zones' public links
         Route::middleware('api')->prefix('api')->group(base_path('routes/api.php'));
 
@@ -102,6 +139,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(fn (User $user) => ! Workspaces::multiple() && $user->hasRole('admin') ? true : null);
 
         Gate::define('admin', fn (User $user) => $user->hasRole('admin'));
+
+        // the API docs (/docs/api, Scramble): anyone signed in
+        Gate::define('viewApiDocs', fn (User $user) => true);
 
         // the current workspace's members and settings: its Owner and Admins
         Gate::define('manage-workspace', function (User $user) {

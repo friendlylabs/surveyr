@@ -15,6 +15,7 @@ use App\Http\Controllers\App\FormResponsesController;
 use App\Http\Controllers\App\FormsController;
 use App\Http\Controllers\App\FormSettingsController;
 use App\Http\Controllers\App\FormWebhooksController;
+use App\Http\Controllers\App\IntegrationsController;
 use App\Http\Controllers\App\ProfileController;
 use App\Http\Controllers\App\ReportEditorController;
 use App\Http\Controllers\App\ReportFormsController;
@@ -54,6 +55,7 @@ Route::prefix('reports')->group(function () {
 });
 Route::prefix('spaces')->group(fn () => SpacesController::routes());
 Route::prefix('flags')->group(fn () => FlagGroupsController::routes());
+Route::prefix('integrations')->group(fn () => IntegrationsController::routes());
 Route::prefix('audit')->group(fn () => AuditLogController::routes());
 Route::prefix('zones')->group(function () {
     ZoneChangesController::routes();

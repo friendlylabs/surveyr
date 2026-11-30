@@ -1,6 +1,6 @@
 {{--
     The signed-in user's account (ProfileController): profile information and password (forms posted by submitForm),
-    then two-factor authentication, browser sessions and passkeys (pages/profile.js). Those last three sit behind
+    then two-factor authentication, browser sessions, passkeys, and the Collect app's devices (pages/profile.js). Those sit behind
     password.confirm: a 423 opens #confirmPassword, and the action runs again once the password is confirmed.
 --}}
 <x-layout-app :title="__('Profile')">
@@ -20,8 +20,9 @@
             data-passkey-store="{{ route('profile.passkeys.store') }}"
             data-passkey-destroy="{{ route('profile.passkeys.destroy', ['passkey' => '__ID__']) }}"
         @endif
-        data-session-destroy="{{ route('profile.sessions.destroy', ['id' => '__ID__']) }}"
-        data-session-destroy-others="{{ route('profile.sessions.destroy-others') }}">
+        data-session-destroy="{{ route('profile.sessions.destroy', ['device' => '__ID__']) }}"
+        data-session-destroy-others="{{ route('profile.sessions.destroy-others') }}"
+        data-device-destroy="{{ route('profile.devices.destroy', ['device' => '__ID__']) }}">
 
         @include('app.profile.partials.general')
 
@@ -41,7 +42,6 @@
         </div>
     </div>
 
-    @include('app.profile.partials.confirm-password')
 
     @push('body')
         <script src="@asset('assets/js/pc-webauthn.js')" defer></script>

@@ -17,7 +17,8 @@ class SidebarTest extends TestCase
             ->assertOk()
             ->assertSee('fa-solid fa-grid-2', false)
             ->assertSee('aria-current="page"', false)
-            ->assertSeeInOrder(['Dashboard', 'Components'])
+            ->assertSeeInOrder(['Dashboard', 'Forms', 'Flags', 'Zones'])
+            ->assertDontSee('Components')
             ->assertDontSee('Administration')
             ->assertDontSee(route('admin.users'));
     }
@@ -25,7 +26,19 @@ class SidebarTest extends TestCase
     public function test_admins_also_get_the_administration_items(): void
     {
         $this->actingAs(User::factory()->admin()->create())->get(route('dashboard'))
-            ->assertSeeInOrder(['Dashboard', 'Administration', 'Users', 'Settings', 'Components']);
+            ->assertSeeInOrder(['Dashboard', 'Administration', 'Users', 'Settings'])
+            ->assertDontSee('Components');
+    }
+
+    public function test_every_page_can_sign_in_the_collect_app_and_the_menu_names_the_workspace(): void
+    {
+        $user = User::factory()->role('member')->create(['email' => 'jane@example.com']);
+
+        $page = $this->actingAs($user)->get(route('forms'))->assertOk()
+            ->assertSee('data-collect-connect="'.route('profile.devices.code').'"', false)
+            ->assertSee('id="confirmPassword"', false)->assertSee('id="deviceCode"', false);
+        // the account menu: the workspace under the name, not the email
+        $page->assertSee($user->fresh()->currentWorkspace->name)->assertDontSee('jane@example.com');
     }
 
     public function test_an_item_without_a_route_opens_the_under_development_dialog(): void

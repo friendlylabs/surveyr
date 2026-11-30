@@ -39,8 +39,9 @@
                 <img src="{{ asset('assets/img/logo-dark.svg') }}" alt="" class="pc-sidebar-logo">
                 <img src="{{ asset('assets/img/favicon.svg') }}" alt="" class="pc-sidebar-mark">
             </a>
+            <x-theme-picker class="pc-sidebar-tool pc-sidebar-head-tool" solid />
             <button type="button" class="pc-sidebar-tool pc-sidebar-collapse max-lg:hidden" data-pc-trigger="sidebar-collapse" data-pc-label-expanded="{{ __('Collapse sidebar') }}" data-pc-label-collapsed="{{ __('Expand sidebar') }}" aria-expanded="true" aria-label="{{ __('Collapse sidebar') }}" data-pc-tooltip="{{ __('Collapse sidebar') }}" data-pc-placement="right">
-                <i class="fa-solid fa-angles-left pc-sidebar-collapse-icon rtl:-scale-x-100" aria-hidden="true"></i>
+                <i class="fa-solid fa-chevron-left pc-sidebar-collapse-icon text-[10px] rtl:-scale-x-100" aria-hidden="true"></i>
                 <i class="fa-solid fa-chevron-right pc-sidebar-expand-icon text-[10px] rtl:-scale-x-100" aria-hidden="true"></i>
             </button>
             <button type="button" class="pc-sidebar-tool lg:hidden" data-pc-trigger="sidebar" aria-label="{{ __('Close navigation') }}">
@@ -55,7 +56,7 @@
         @auth
             @php($user = auth()->user())
             <div class="pc-sidebar-foot">
-                {{-- the account (avatar + name) opens the menu; the theme toggle sits beside it --}}
+                {{-- the account (avatar + name) opens the menu; the Collect app's QR sign-in sits beside it --}}
                 <div class="pc-dropdown pc-sidebar-account-row">
                     <button type="button" class="pc-sidebar-account" data-pc-trigger="dropdown" data-pc-target="#userMenu" aria-haspopup="menu" aria-expanded="false" aria-label="{{ __('Account menu for :name', ['name' => $user->name]) }}">
                         <x-avatar :user="$user" size="sm" />
@@ -64,33 +65,31 @@
                             <span class="truncate text-xs text-pc-sidebar-muted">{{ $user->role?->label ?? $user->email }}</span>
                         </span>
                     </button>
-                    <x-theme-picker class="pc-sidebar-theme" solid />
+                    {{-- sign the Collect app in on a phone: a QR code, right here (pages/account.js), once the password is confirmed --}}
+                    <button type="button" class="pc-btn pc-btn-ghost pc-btn-icon pc-btn-sm pc-sidebar-foot-tool" data-collect-connect="{{ route('profile.devices.code') }}" aria-label="{{ __('Sign in the Collect app') }}" data-pc-tooltip="{{ __('Sign in the Collect app') }}">
+                        <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+                    </button>
                     <div id="userMenu" class="pc-dropdown-menu pc-dropdown-menu-dark" role="menu" aria-hidden="true">
                         <div class="pc-dropdown-header">
                             <x-avatar :user="$user" />
                             <div class="flex min-w-0 flex-col">
                                 <span class="truncate font-semibold text-pc-sidebar-strong">{{ $user->name }}</span>
-                                <span class="truncate text-xs text-pc-sidebar-muted">{{ $user->email }}</span>
+                                {{-- where they're working, in place of their email --}}
+                                <span class="truncate text-xs text-pc-sidebar-muted">{{ isset($currentWorkspace) ? $currentWorkspace->name : $user->email }}</span>
                             </div>
                         </div>
-                        @isset($currentWorkspace)
+                        @if (isset($currentWorkspace) && \App\Support\Workspaces::multiple())
+                            {{-- multiple workspaces: every workspace the user is in to switch to, the current one ticked --}}
                             <div class="pc-dropdown-divider"></div>
-                            @if (\App\Support\Workspaces::multiple())
-                                {{-- multiple workspaces: every workspace the user is in, the current one ticked --}}
-                                @foreach ($user->workspaces()->orderBy('name')->get() as $workspace)
-                                    <form method="POST" action="{{ route('workspaces.switch', $workspace) }}" onsubmit="submitForm(event)">
-                                        <button type="submit" @class(['pc-dropdown-item w-full', 'pc-dropdown-item-active' => $workspace->is($currentWorkspace)]) role="menuitem" @disabled($workspace->is($currentWorkspace))>
-                                            <i class="fa-solid fa-building" aria-hidden="true"></i><span class="truncate">{{ $workspace->name }}</span>
-                                            @if ($workspace->is($currentWorkspace))<i class="fa-solid fa-check ms-auto" aria-label="{{ __('Current workspace') }}"></i>@endif
-                                        </button>
-                                    </form>
-                                @endforeach
-                            @else
-                                <div class="pc-dropdown-item pointer-events-none" aria-label="{{ __('Workspace') }}">
-                                    <i class="fa-solid fa-building" aria-hidden="true"></i><span class="truncate">{{ $currentWorkspace->name }}</span>
-                                </div>
-                            @endif
-                        @endisset
+                            @foreach ($user->workspaces()->orderBy('name')->get() as $workspace)
+                                <form method="POST" action="{{ route('workspaces.switch', $workspace) }}" onsubmit="submitForm(event)">
+                                    <button type="submit" @class(['pc-dropdown-item w-full', 'pc-dropdown-item-active' => $workspace->is($currentWorkspace)]) role="menuitem" @disabled($workspace->is($currentWorkspace))>
+                                        <i class="fa-solid fa-building" aria-hidden="true"></i><span class="truncate">{{ $workspace->name }}</span>
+                                        @if ($workspace->is($currentWorkspace))<i class="fa-solid fa-check ms-auto" aria-label="{{ __('Current workspace') }}"></i>@endif
+                                    </button>
+                                </form>
+                            @endforeach
+                        @endif
                         <div class="pc-dropdown-divider"></div>
                         <a href="{{ route('profile') }}" @class(['pc-dropdown-item', 'pc-dropdown-item-active' => request()->routeIs('profile')]) role="menuitem">
                             <i class="fa-solid fa-user" aria-hidden="true"></i>{{ __('Profile') }}
@@ -163,6 +162,11 @@
 <script src="@asset('assets/js/pc-scrollbar.js')" defer></script>
 <script src="@asset('assets/js/pc-password.js')" defer></script>
 <script src="@asset('assets/js/app.js')" defer></script>
+@auth
+    @include('layouts.partials.confirm-password')
+    @include('layouts.partials.collect-code')
+    <script src="@asset('assets/js/pages/account.js')" defer></script>
+@endauth
 
 @stack('body')
 </body>

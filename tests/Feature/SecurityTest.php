@@ -45,7 +45,7 @@ class SecurityTest extends TestCase
     {
         $this->actingAs($this->member())->get(route('profile'))
             ->assertOk()
-            ->assertSeeInOrder(['Profile information', 'Password', 'Two-factor authentication', 'Browser sessions', 'Passkeys'])
+            ->assertSeeInOrder(['Profile information', 'Password', 'Two-factor authentication', 'Sessions', 'Passkeys'])
             ->assertSee('id="confirmPassword"', false);
     }
 
@@ -162,16 +162,25 @@ class SecurityTest extends TestCase
             DB::table('sessions')->insert(['id' => $id, 'user_id' => $user->id, 'ip_address' => '10.0.0.1', 'user_agent' => 'Mozilla/5.0 (iPhone) Safari/604.1', 'payload' => '', 'last_activity' => now()->subHour()->timestamp]);
         }
 
-        $this->actingAs($user)->withSession($this->confirmed())->get(route('profile'))
-            ->assertOk()->assertSee('Safari on iPhone')->assertSee('Log out other devices');
+        DB::table('sessions')->insert(['id' => 'other-three', 'user_id' => $user->id, 'ip_address' => '10.0.0.2', 'user_agent' => 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36', 'payload' => '', 'last_activity' => now()->subHour()->timestamp]);
+        $iphone = substr(hash('sha256', 'Mozilla/5.0 (iPhone) Safari/604.1|10.0.0.1'), 0, 20);
 
-        $this->postJson(route('profile.sessions.destroy', 'other-one'))->assertOk();
+        // the iPhone's two sign-ins are one device; no session id reaches the page
+        $page = $this->actingAs($user)->withSession($this->confirmed())->get(route('profile'))
+            ->assertOk()->assertSee('Safari on iPhone')->assertSee('2 sessions')->assertSee('Log out other browsers')
+            ->assertSee('data-session-device="'.$iphone.'"', false)
+            ->assertDontSee('other-one');
+        $this->assertCount(1, $page->viewData('sessions')->where('device', 'Safari on iPhone'));
+
+        $this->postJson(route('profile.sessions.destroy', $iphone))->assertOk();
         $this->assertDatabaseMissing('sessions', ['id' => 'other-one']);
+        $this->assertDatabaseMissing('sessions', ['id' => 'other-two']);
+        $this->assertDatabaseHas('sessions', ['id' => 'other-three']);
 
-        $this->postJson(route('profile.sessions.destroy', 'someone-else'))->assertNotFound();
+        $this->postJson(route('profile.sessions.destroy', $iphone))->assertNotFound();
 
         $this->postJson(route('profile.sessions.destroy-others'))->assertOk();
-        $this->assertDatabaseMissing('sessions', ['id' => 'other-two']);
+        $this->assertDatabaseMissing('sessions', ['id' => 'other-three']);
     }
 
     public function test_expired_sessions_are_not_listed(): void
