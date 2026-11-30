@@ -5,6 +5,7 @@ use App\Models\ApiRequest;
 use App\Models\Upload;
 use App\Models\WebhookDelivery;
 use App\Models\ZoneChange;
+use App\Support\Connectors\Digests;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,3 +20,6 @@ Schedule::command('model:prune', ['--model' => [Upload::class, WebhookDelivery::
 
 // background exports (and their emailed links) last a day
 Schedule::call(fn () => ExportResponses::prune())->hourly()->name('prune-exports');
+
+// email digests whose hour has come (Connector::DIGEST)
+Schedule::call(fn () => Digests::sendDue())->hourly()->name('send-digests')->withoutOverlapping();
