@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\Route;
  * ZonesController
  *
  * A zone's public link, which forms use for their choices (SurveyJS choicesByUrl) and the mobile app downloads for
- * offline use: no sign-in, legacy's url and answers (ZoneQuery), by the zone's hash or, for legacy links, md5 of its
- * old id. Served from the published file (ZoneFeed), with an ETag so unchanged data answers 304.
+ * offline use: no sign-in, answered by the zone's hash (ZoneQuery). Served from the published file (ZoneFeed), with an
+ * ETag so unchanged data answers 304.
  */
 class ZonesController extends Controller
 {

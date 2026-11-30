@@ -110,12 +110,4 @@ class DashboardTest extends TestCase
             ->assertViewHas('activeForms', fn ($rows) => $rows[0]['total'] === 6 && $rows[0]['recent'] === 3)
             ->assertSee('+50%');
     }
-
-    public function test_the_components_reference_renders(): void
-    {
-        $this->actingAs(User::factory()->role('member')->create())->get(route('components'))
-            ->assertOk()
-            ->assertSee('id="demoModal"', false)
-            ->assertSee('id="demoOffcanvas"', false);
-    }
 }

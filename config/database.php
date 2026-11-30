@@ -64,28 +64,6 @@ return [
             ]) : [],
         ],
 
-        // the legacy LeafPHP Surveyr database, read by the import (never migrated or written by this app);
-        // its tables are utf8 / utf8_unicode_ci, so the connection matches rather than converting on read
-        'legacy' => [
-            'driver' => 'mysql',
-            'url' => env('LEGACY_DB_URL'),
-            'host' => env('LEGACY_DB_HOST', env('DB_HOST', '127.0.0.1')),
-            'port' => env('LEGACY_DB_PORT', env('DB_PORT', '3306')),
-            'database' => env('LEGACY_DB_DATABASE', 'surveyr'),
-            'username' => env('LEGACY_DB_USERNAME', env('DB_USERNAME', 'root')),
-            'password' => env('LEGACY_DB_PASSWORD', env('DB_PASSWORD', '')),
-            'unix_socket' => env('LEGACY_DB_SOCKET', ''),
-            'charset' => env('LEGACY_DB_CHARSET', 'utf8'),
-            'collation' => env('LEGACY_DB_COLLATION', 'utf8_unicode_ci'),
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'strict' => false,
-            'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('LEGACY_MYSQL_ATTR_SSL_CA'),
-            ]) : [],
-        ],
-
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

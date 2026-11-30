@@ -6,5 +6,5 @@
 
 use App\Http\Controllers\Public\ZonesController;
 
-// zones' public links, as legacy forms and the mobile app call them
+// zones' public links
 ZonesController::routes();

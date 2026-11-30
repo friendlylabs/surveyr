@@ -25,7 +25,7 @@
         return null;
       }
       const base = `${parsed.origin}${parsed.pathname}`;
-      const index = zones.findIndex((item) => item.url === base || item.legacyUrl === base);
+      const index = zones.findIndex((item) => item.url === base);
       if (index < 0) return null;
       const param = (name) => parsed.searchParams.get(name) || undefined;
       const search = param("search") || "";

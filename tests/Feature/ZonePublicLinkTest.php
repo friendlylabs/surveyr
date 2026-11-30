@@ -14,7 +14,7 @@ use Tests\TestCase;
  *
  * A zone's public link (Public\ZonesController, ZoneQuery, ZoneFeed), which published forms and the mobile app call
  * with legacy's url and parameters and read in legacy's format: the map of sheets, a sheet's rows, search, sorting,
- * paging, distinct values, the csv / summary / meta formats, legacy codes, the published file, caching and CORS.
+ * paging, distinct values, the csv / summary / meta formats, the published file, caching and CORS.
  */
 class ZonePublicLinkTest extends TestCase
 {
@@ -28,7 +28,7 @@ class ZonePublicLinkTest extends TestCase
         Storage::fake(ZoneFeed::DISK);
 
         // shaped like legacy's live "Schools" zone: two sheets, a header with a trailing space
-        $this->zone = Zone::factory()->legacy(2)->create(['name' => 'Schools']);
+        $this->zone = Zone::factory()->create(['name' => 'Schools']);
         ZoneSheet::factory()->for($this->zone)->columns(['Name', 'Region'])->withRows([
             ['Name' => 'Moi Primary', 'Region' => 'Nairobi'],
         ])->create(['name' => 'Kenya', 'position' => 0]);
@@ -64,12 +64,6 @@ class ZonePublicLinkTest extends TestCase
             ->assertExactJson([['Name' => 'Moi Primary', 'Region' => 'Nairobi']]);
         $this->getJson($this->link(['sheet' => 'Uganda']))->assertNotFound()->assertHeaderMissing('ETag')
             ->assertExactJson(['status' => false, 'message' => "Sheet 'Uganda' not found"]);
-    }
-
-    public function test_legacy_codes_and_the_old_address_reach_the_zone(): void
-    {
-        $this->getJson($this->link(['sheet' => 'Kenya'], md5('2')))->assertOk()->assertJsonCount(1);
-        $this->get('/p/zones/show/'.md5('2').'?sheet=Kenya')->assertRedirect($this->link(['sheet' => 'Kenya'], md5('2')));
     }
 
     public function test_unknown_and_private_zones_are_not_found(): void

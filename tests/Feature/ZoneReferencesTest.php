@@ -18,9 +18,9 @@ use Tests\TestCase;
 /**
  * ZoneReferencesTest
  *
- * Which forms read which zone (ZoneReferences, form_zones): recorded on every save of a form, by the zone's hash or
- * a legacy form's code on any domain, with the sheet and the column names the links read; shown on the zone's page
- * and in its list, so renames and deletes can warn first.
+ * Which forms read which zone (ZoneReferences, form_zones): recorded on every save of a form, by the zone's hash on
+ * any domain, with the sheet and the column names the links read; shown on the zone's page and in its list, so renames
+ * and deletes can warn first.
  */
 class ZoneReferencesTest extends TestCase
 {
@@ -40,7 +40,7 @@ class ZoneReferencesTest extends TestCase
         $this->owner = User::factory()->create();
         $this->workspace->addMember($this->owner, WorkspaceRole::Member);
         $this->owner->switchWorkspace($this->workspace);
-        $this->zone = Zone::factory()->in($this->workspace)->by($this->owner)->legacy(7)->create(['name' => 'Schools']);
+        $this->zone = Zone::factory()->in($this->workspace)->by($this->owner)->create(['name' => 'Schools']);
         ZoneSheet::factory()->for($this->zone)->columns(['Region', 'School'])->create(['name' => 'Tanzania']);
     }
 
@@ -77,12 +77,12 @@ class ZoneReferencesTest extends TestCase
         $this->assertSame([[$this->zone->id, 'Tanzania', ['Region', 'Pupils', 'Code', 'School']]], $this->recorded($form));
     }
 
-    public function test_legacy_links_on_old_domains_and_whole_zone_links_count(): void
+    public function test_links_on_other_domains_and_whole_zone_links_count(): void
     {
         $form = $this->form([
-            $this->question('a', 'https://forms.camara.org/api/zones/show/'.md5('7').'?sheet=Tanzania'),
-            $this->question('b', 'https://forms.camara.org/p/zones/show/'.$this->zone->hash, 'Region', 'Region'),
-            $this->question('c', 'https://forms.camara.org/api/zones/show/'.md5('404').'?sheet=Tanzania'),
+            $this->question('a', 'https://forms.example.org/api/zones/show/'.$this->zone->hash.'?sheet=Tanzania'),
+            $this->question('b', 'https://forms.example.org/api/zones/show/'.$this->zone->hash, 'Region', 'Region'),
+            $this->question('c', 'https://forms.example.org/api/zones/show/'.str_repeat('0', 20).'?sheet=Tanzania'),
         ]);
 
         // the unknown code is left out; the link without ?sheet= reads the whole zone

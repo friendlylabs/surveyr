@@ -44,14 +44,6 @@ class ZoneFactory extends Factory
     }
 
     /**
-     * Imported from legacy, addressed by md5 of its old id, i.e. Zone::factory()->legacy(2).
-     */
-    public function legacy(int $legacyId): static
-    {
-        return $this->state(fn (array $attributes) => ['legacy_key' => md5((string) $legacyId)]);
-    }
-
-    /**
      * Not served by the public link.
      */
     public function private(): static

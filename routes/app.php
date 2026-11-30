@@ -5,7 +5,6 @@
  * (AppServiceProvider::routesRegistrar).
  */
 
-use App\Http\Controllers\App\ComponentsController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\ExportsController;
 use App\Http\Controllers\App\FlagGroupsController;
@@ -59,6 +58,5 @@ Route::prefix('zones')->group(function () {
     ZonesController::routes();
 });
 Route::prefix('profile')->group(fn () => ProfileController::routes());
-Route::prefix('components')->group(fn () => ComponentsController::routes());
 Route::prefix('workspaces')->group(fn () => WorkspacesController::routes());
 Route::prefix('exports')->group(fn () => ExportsController::routes());

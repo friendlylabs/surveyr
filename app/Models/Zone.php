@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * published file and the link's ETag follow it.
  */
 #[Fillable(['name', 'description', 'is_public'])]
-#[Hidden(['id', 'workspace_id', 'user_id', 'legacy_key'])]
+#[Hidden(['id', 'workspace_id', 'user_id'])]
 class Zone extends Model
 {
     /** @use HasFactory<ZoneFactory> */
@@ -80,16 +80,10 @@ class Zone extends Model
         return $this->editors()->whereKey($user->id)->exists();
     }
 
-    /** The zone with the public link's code: its hash, or (for links from legacy forms) md5 of its legacy id. */
+    /** The zone with the public link's code, its hash. */
     public static function findByCode(string $code): ?self
     {
-        $column = match (true) {
-            (bool) preg_match('/^[a-f0-9]{20}$/', $code) => 'hash',
-            (bool) preg_match('/^[a-f0-9]{32}$/', $code) => 'legacy_key',
-            default => null,
-        };
-
-        return $column ? static::withoutGlobalScopes()->where($column, $code)->first() : null;
+        return preg_match('/^[a-f0-9]{20}$/', $code) ? static::withoutGlobalScopes()->where('hash', $code)->first() : null;
     }
 
     /** The public link forms use for choices. */

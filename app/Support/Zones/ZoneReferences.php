@@ -11,15 +11,15 @@ use Illuminate\Support\Facades\DB;
  * ZoneReferences
  *
  * Which zones a form reads through their public link, kept in form_zones (FormZone) on every save of the form: each
- * choices link (choicesByUrl, wherever it sits in the form) pointing at a zone, by its hash or a legacy form's md5
- * code, on any domain (live forms still name old domains), with the sheet it asks for and the column names it reads:
+ * choices link (choicesByUrl, wherever it sits in the form) pointing at a zone by its hash, on any domain, with the
+ * sheet it asks for and the column names it reads:
  * the value and label columns, and those named in column=, sort_by= and distinct=. A zone's page reads them back
  * (usage) to warn before a rename, hide or delete breaks one of those forms.
  */
 class ZoneReferences
 {
-    /** A zone link's path: the API route, or the old /p/ one that redirects to it. */
-    const LINK_PATH = '#/(?:api|p)/zones/show/([a-f0-9]{32}|[a-f0-9]{20})/?$#i';
+    /** A zone link's path. */
+    const LINK_PATH = '#/api/zones/show/([a-f0-9]{20})/?$#i';
 
     /** Records the zones the form reads, in place of what was recorded before. */
     public static function index(Form $form): void

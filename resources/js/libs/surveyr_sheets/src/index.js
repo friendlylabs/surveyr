@@ -28,7 +28,7 @@ export { detectDelimiter, htmlTable, parseDelimited, serializeDelimited } from "
 export { newColumnKey, newRowHash } from "./keys.js";
 
 /**
- * One sheet's engine and the grid drawing it, in one call (a sheet on its own, as the components page shows one).
+ * One sheet's engine and the grid drawing it, in one call (a sheet on its own).
  *
  * @param {HTMLElement} element
  * @param {object} options  the engine's options (columns, rows, locale, messages, limits) and the grid's

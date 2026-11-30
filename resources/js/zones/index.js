@@ -1,13 +1,12 @@
 /**
- * Zones (app/zones/show, and the sample sheet on the components page), bundled with the sheets library
+ * Zones (app/zones/show), bundled with the sheets library
  * (resources/js/libs/surveyr_sheets). A zone runs in the browser as a workbook ([data-workbook]: every sheet, the open one, the save
  * address): the grid draws the open sheet, the tabs along the bottom add, open, rename and delete sheets, files come in
  * (the import modal, or one dropped on the sheet) and go out (the export menu) right here, and only the changes go to
- * the server (zones/saving.js), others' coming back the same way. The sample sheet ([data-sheet-config]) is one sheet
- * on its own whose edits stay on the page. Texts come through pc.t(), questions through pcDialog, notes through
- * pcToast.
+ * the server (zones/saving.js), others' coming back the same way. Texts come through pc.t(), questions through
+ * pcDialog, notes through pcToast.
  */
-import { createSheet, createSheetGrid, createSheetTabs, createWorkbook, exportFile, readFile } from "../libs/surveyr_sheets/src/index.js";
+import { createSheetGrid, createSheetTabs, createWorkbook, exportFile, readFile } from "../libs/surveyr_sheets/src/index.js";
 import { keepSaved } from "./saving.js";
 import { feedNames, listNames, zoneUsage } from "./usage.js";
 import { columnSettings } from "./columns.js";
@@ -381,26 +380,6 @@ function importing(book, text, saving, usage) {
   });
 }
 
-/** The components page's sample: one sheet on its own, its edits staying on the page. */
-function mountSample(element, config) {
-  const text = strings();
-  const status = element.parentElement.querySelector("[data-sheet-status]");
-  const sheet = createSheet(element, {
-    columns: config.columns,
-    rows: config.rows,
-    readOnly: config.readOnly,
-    frozenColumns: config.frozenColumns,
-    strings: text.grid,
-    messages: text.messages,
-    notify,
-    onStatus: (line) => {
-      if (status) status.textContent = line;
-    },
-  });
-  element.querySelector(".pc-spreadsheet-scroller").dataset.pcScrollbar = "y";
-  element.sheet = sheet;
-}
-
 /** Sets the page up. */
 function start() {
   document.querySelectorAll("[data-sheet]").forEach((element) => {
@@ -408,9 +387,7 @@ function start() {
     element.dataset.sheetMounted = "1";
     const frame = element.parentElement;
     const workbook = frame.querySelector("[data-workbook]");
-    const sample = frame.querySelector("[data-sheet-config]");
     if (workbook) mountWorkbook(element, JSON.parse(workbook.textContent));
-    else if (sample) mountSample(element, JSON.parse(sample.textContent));
   });
 }
 

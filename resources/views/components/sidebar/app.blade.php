@@ -21,7 +21,3 @@
     <x-sidebar.item route="admin.users" icon="user-group" :label="__('Users')" />
     <x-sidebar.item route="admin.settings" icon="gear" :label="__('Settings')" />
 @endcan
-
-<div class="pc-nav-section-label">{{ __('Reference') }}</div>
-<div class="pc-nav-divider"></div>
-<x-sidebar.item route="components" icon="puzzle-piece" :label="__('Components')" />
