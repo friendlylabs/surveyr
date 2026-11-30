@@ -4,6 +4,15 @@
     form of its own, saved on its own (partials/*).
 --}}
 <x-layout-app :title="__('Settings')">
+    {{-- on a narrow screen the groups are behind this button, in a sheet from the bottom (#settingsGroups) --}}
+    <x-slot:header>
+        <div class="ms-auto flex items-center gap-2 md:hidden">
+            <button type="button" class="pc-btn pc-btn-secondary pc-btn-icon" data-pc-trigger="offcanvas" data-pc-target="#settingsGroups" aria-label="{{ __('Settings groups') }}" data-pc-tooltip="{{ __('Settings groups') }}">
+                <i class="fa-regular fa-gear" aria-hidden="true"></i>
+            </button>
+        </div>
+    </x-slot:header>
+
     <div class="pc-settings">
         <nav class="pc-settings-nav" aria-label="{{ __('Settings') }}">
             <div class="pc-settings-search">
@@ -32,6 +41,22 @@
             @endforeach
         </div>
     </div>
+
+    {{-- the groups on a narrow screen: the same search and list; picking one opens it (the side list's tab) and closes the sheet --}}
+    <x-dialog.offcanvas id="settingsGroups" :title="__('Settings')" class="pc-offcanvas-bottom" :footer="false">
+        <div class="pc-input-group w-full" role="search">
+            <i class="fa-regular fa-magnifying-glass text-base" aria-hidden="true"></i>
+            <input class="pc-input" type="search" placeholder="{{ __('Search settings') }}" aria-label="{{ __('Search settings') }}" autocomplete="off" data-settings-search>
+        </div>
+        <div class="pc-settings-list">
+            @foreach ($groups as $key => [$label, $icon, $keywords])
+                <button type="button" @class(['pc-tab', 'pc-tab-active' => $group === $key]) data-settings-pick="{{ $key }}" data-settings-item="{{ mb_strtolower($label.' '.$keywords) }}">
+                    <i class="fa-regular fa-{{ $icon }}" aria-hidden="true"></i>{{ $label }}
+                </button>
+            @endforeach
+            <p class="pc-settings-none" data-settings-none hidden>{{ __('No settings match.') }}</p>
+        </div>
+    </x-dialog.offcanvas>
 
     @push('head')
         @vite('resources/js/admin/map-preview.js')

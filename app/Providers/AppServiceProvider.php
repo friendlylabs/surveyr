@@ -9,7 +9,9 @@ use App\Listeners\AuditSecurityEvents;
 use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Support\Api\LlmsText;
+use App\Support\AppName;
 use App\Support\CurrentWorkspace;
+use App\Support\MailSettings;
 use App\Support\Workspaces;
 use App\View\Components\AppLayout;
 use App\View\Components\AuthLayout;
@@ -23,6 +25,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -69,6 +72,15 @@ class AppServiceProvider extends ServiceProvider
 
         // sign-ins and account security changes go in the audit trail
         Event::subscribe(AuditSecurityEvents::class);
+
+        // the name and mail as an admin set them (Admin › Settings › General, Notifications), again before each queued job
+        // so workers follow a change
+        AppName::apply();
+        MailSettings::apply();
+        Queue::before(function () {
+            AppName::apply();
+            MailSettings::apply();
+        });
 
         // API tokens with a public hash (App\Models\PersonalAccessToken)
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);

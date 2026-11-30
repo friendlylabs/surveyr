@@ -3,23 +3,36 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Support\AppName;
+use App\Support\AssetStorage;
+use App\Support\Audit;
+use App\Support\Connectors\GoogleSheets;
 use App\Support\FileStorage;
+use App\Support\MailSettings;
 use App\Support\MapSettings;
 use App\Support\Settings;
+use App\Support\UploadLimits;
+
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
  * SettingsController
  *
- * The install's settings (admin/settings). Storage: where uploaded files are kept (FileStorage): on this server, in
- * Amazon S3 (or another S3-compatible store) or in Cloudflare R2. A storage's details are checked (a file written,
- * read back and deleted) before they're saved; saved secrets are never shown again, and leaving one empty keeps it.
- * Switching moves nothing: earlier files stay where they were uploaded. Maps (MapSettings): the provider and style
+ * The install's settings (admin/settings). Storage, in three parts, each saved on its own. Uploads: where respondents'
+ * files are kept (FileStorage), on this server, in Amazon S3 (or another S3-compatible store) or in Cloudflare R2, never
+ * public. Public assets: where images used in forms are kept (AssetStorage), the same kinds of storage but public, with
+ * the upload storage's keys or their own, and its public address. Limits: the largest file and the kinds of file
+ * respondents may send, and the largest image in a form (UploadLimits). A storage's details are checked before they're
+ * saved (for public assets, a file written and fetched back from its public address unsigned); saved secrets are never
+ * shown again, and leaving one empty keeps it. Switching moves nothing: earlier files stay where they were uploaded.
+ * Maps (MapSettings): the provider and style
  * every map uses (a key for those that need one, or the install's own tile server), and where place search goes;
  * checked on a live preview in the admin's browser before saving.
  */
@@ -30,8 +43,11 @@ class SettingsController extends Controller
     {
         // each group: its name, icon and the words its search also matches
         $this->groups = [
+            'general' => [__('General'), 'sliders', __('audit log trail history retention keep days')],
             'storage' => [__('Storage'), 'hard-drive', __('files uploads s3 r2 bucket')],
+            'notifications' => [__('Notifications'), 'bell', __('mail email smtp server sender from test')],
             'maps' => [__('Maps'), 'map', __('tiles location search provider')],
+            'connectors' => [__('Connectors'), 'arrows-split-up-and-left', __('google sheets spreadsheet oauth client digest email integrations')],
         ];
         $this->group = array_key_exists($request->query('group'), $this->groups) ? $request->query('group') : array_key_first($this->groups);
 
@@ -47,7 +63,41 @@ class SettingsController extends Controller
             $this->{$driver} = array_diff_key($details, array_flip(FileStorage::SECRETS));
             $this->{$driver.'HasSecret'} = filled($details['secret'] ?? null);
         }
-        $this->maxMb = round(config('surveyr.uploads.max_kb') / 1024);
+
+        // public assets: what's saved (with their own keys), secrets left out
+        $this->assetDriver = AssetStorage::active();
+        $this->assetSameKeys = AssetStorage::sameKeys();
+        $this->assetUrl = AssetStorage::publicUrl();
+        $this->assetStorages = [
+            'local' => [__('This server'), __('Kept on this server and sent by the app.')],
+            's3' => [__('Amazon S3'), __('A public S3 bucket, or any S3-compatible store through its endpoint.')],
+            'r2' => [__('Cloudflare R2'), __('A public R2 bucket: turn on its r2.dev address or connect a domain.')],
+        ];
+        foreach (array_keys(AssetStorage::FIELDS) as $driver) {
+            $details = AssetStorage::details($driver, false);
+            $this->{'asset'.ucfirst($driver)} = array_diff_key($details, array_flip(FileStorage::SECRETS));
+            $this->{'asset'.ucfirst($driver).'HasSecret'} = filled($details['secret'] ?? null);
+        }
+
+        // limits
+        $this->maxMb = round(UploadLimits::maxKb() / 1024, 1);
+        $this->assetMaxMb = round(UploadLimits::assetMaxKb() / 1024, 1);
+        $this->fileGroups = collect(UploadLimits::GROUPS)->map(fn (array $group) => [__($group[0]), $group[1]])->all();
+        $this->chosenGroups = UploadLimits::groups();
+        $this->extraExtensions = implode(', ', UploadLimits::extra());
+
+        $this->mailDriver = MailSettings::driver();
+        $this->mailDetails = array_diff_key(MailSettings::details(), ['password' => true]);
+        $this->mailHasPassword = filled(MailSettings::details()['password']);
+
+        $this->appName = AppName::saved();
+        $this->appNameDefault = AppName::default();
+        $this->auditKeep = (string) (AuditLog::keepDays() ?? 'forever');
+        $this->auditRetentions = self::auditRetentions();
+
+        $this->googleClientId = Settings::get('google.client_id');
+        $this->googleHasSecret = filled(Settings::get('google.client_secret'));
+        $this->googleRedirect = GoogleSheets::redirectUri();
 
         $this->mapProvider = MapSettings::provider();
         $this->mapProviders = [
@@ -82,7 +132,125 @@ class SettingsController extends Controller
         Settings::put('storage.driver', $driver);
         FileStorage::forget();
 
+        Audit::record('settings.updated', properties: ['group' => 'storage', 'storage' => $driver], workspace: false);
+
         return $this->jsonSuccess(__('Storage saved. New uploads go to :storage.', ['storage' => $this->name($driver)]));
+    }
+
+    /** Saves the public asset storage, once it's checked to work: a file written and fetched back unsigned. */
+    public function updateAssets(Request $request): JsonResponse
+    {
+        [$driver, $details, $sameKeys, $url] = $this->assets($request);
+        if ($error = AssetStorage::test($driver, $details, $url)) {
+            return $this->jsonError($error, 422);
+        }
+
+        if ($driver !== 'local') {
+            // with the upload storage's keys, only what's this storage's own is kept
+            $own = $sameKeys ? array_diff_key($details, array_flip(AssetStorage::SHARED)) + ['region' => $details['region'] ?? null] : $details;
+            Settings::put("assets.{$driver}", array_filter($own, fn ($value) => $value !== null));
+        }
+        Settings::put('assets.driver', $driver);
+        Settings::put('assets.same_keys', $sameKeys);
+        Settings::put('assets.url', $driver === 'local' ? null : $url);
+        AssetStorage::forget();
+
+        Audit::record('settings.updated', properties: ['group' => 'public assets', 'storage' => $driver], workspace: false);
+
+        return $this->jsonSuccess(__('Public assets saved. New images in forms go to :storage.', ['storage' => $this->name($driver)]));
+    }
+
+    /** Checks the public asset storage works with the details given, without saving them. */
+    public function testAssets(Request $request): JsonResponse
+    {
+        [$driver, $details, , $url] = $this->assets($request);
+        if ($error = AssetStorage::test($driver, $details, $url)) {
+            return $this->jsonError($error, 422);
+        }
+
+        return $this->jsonSuccess($driver === 'local'
+            ? __('This server sends the images itself; nothing to check.')
+            : __('Works: a file was uploaded and fetched back from :url without signing.', ['url' => $url]));
+    }
+
+    /** Saves the limits: the largest file, the kinds of file respondents may send, and the largest image in a form. */
+    public function updateLimits(Request $request): JsonResponse
+    {
+        $input = $request->validate([
+            'max_mb' => ['required', 'numeric', 'min:0.1', 'max:'.(UploadLimits::CEILING_KB / 1024)],
+            'asset_max_mb' => ['required', 'numeric', 'min:0.1', 'max:'.(UploadLimits::CEILING_KB / 1024)],
+            'groups' => ['nullable', 'array'],
+            'groups.*' => [Rule::in(array_keys(UploadLimits::GROUPS))],
+            'extensions' => ['nullable', 'string', 'max:500'],
+        ], [], ['max_mb' => __('largest file'), 'asset_max_mb' => __('largest image')]);
+
+        Settings::put('uploads.max_kb', (int) round($input['max_mb'] * 1024));
+        Settings::put('uploads.asset_max_kb', (int) round($input['asset_max_mb'] * 1024));
+        Settings::put('uploads.groups', array_values($input['groups'] ?? []));
+        Settings::put('uploads.extensions', UploadLimits::clean($input['extensions'] ?? ''));
+
+        Audit::record('settings.updated', properties: ['group' => 'upload limits', 'max_mb' => $input['max_mb'], 'asset_max_mb' => $input['asset_max_mb']], workspace: false);
+
+        return $this->jsonSuccess(__('Limits saved.'));
+    }
+
+    /**
+     * The public asset storage asked for: its driver, details (secrets kept when left empty; the upload storage's keys
+     * when same_keys), whether it shares the upload keys, and its public address (validated).
+     *
+     * @return array{0: string, 1: array<string, mixed>, 2: bool, 3: ?string}
+     */
+    private function assets(Request $request): array
+    {
+        $driver = $request->validate(['asset_driver' => ['required', Rule::in(AssetStorage::DRIVERS)]])['asset_driver'];
+        if ($driver === 'local') {
+            return [$driver, [], AssetStorage::sameKeys(), null];
+        }
+
+        $sameKeys = $request->boolean('asset_same_keys');
+        if ($sameKeys && FileStorage::active() !== $driver) {
+            throw ValidationException::withMessages(['asset_same_keys' => __('Private storage is kept elsewhere, so there are no :storage keys to share. Enter this storage\'s own keys.', ['storage' => $this->name($driver)])]);
+        }
+        $saved = AssetStorage::details($driver, false);
+        $needsSecret = ! $sameKeys && blank($saved['secret'] ?? null);
+        $prefix = "asset_{$driver}_";
+        $rules = match ($driver) {
+            's3' => [
+                "{$prefix}key" => [$sameKeys ? 'nullable' : 'required', 'string', 'max:255'],
+                "{$prefix}secret" => [$needsSecret ? 'required' : 'nullable', 'string', 'max:255'],
+                "{$prefix}region" => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9-]+$/'],
+                "{$prefix}bucket" => ['required', 'string', 'max:255'],
+                "{$prefix}endpoint" => ['nullable', 'url:https,http', 'max:255'],
+                "{$prefix}path_style" => ['nullable', 'boolean'],
+            ],
+            'r2' => [
+                "{$prefix}account" => [$sameKeys ? 'nullable' : 'required', 'string', 'max:64', 'regex:/^[A-Za-z0-9]*$/'],
+                "{$prefix}key" => [$sameKeys ? 'nullable' : 'required', 'string', 'max:255'],
+                "{$prefix}secret" => [$needsSecret ? 'required' : 'nullable', 'string', 'max:255'],
+                "{$prefix}bucket" => ['required', 'string', 'max:255'],
+            ],
+        } + ['asset_url' => ['required', 'url:https', 'max:255']];
+        $input = $request->validate($rules, ['asset_url.url' => __('The public address must start with https://.')], [
+            "{$prefix}key" => __('access key'), "{$prefix}secret" => __('secret key'), "{$prefix}region" => __('region'), "{$prefix}bucket" => __('bucket'),
+            "{$prefix}endpoint" => __('endpoint'), "{$prefix}account" => __('account ID'), 'asset_url' => __('public address'),
+        ]);
+
+        $details = [];
+        foreach (AssetStorage::FIELDS[$driver] as $field) {
+            $details[$field] = $input["{$prefix}{$field}"] ?? null;
+        }
+        if ($driver === 's3') {
+            $details['path_style'] = $request->boolean("{$prefix}path_style");
+        }
+        $details['secret'] = filled($details['secret']) ? $details['secret'] : ($saved['secret'] ?? null);
+        // with the upload storage's keys, its connection over what was typed (the bucket stays this one's)
+        if ($sameKeys) {
+            $shared = array_intersect_key(FileStorage::details($driver), array_flip(AssetStorage::SHARED));
+            $details = array_merge($details, array_filter($shared, fn ($value) => $value !== null && $value !== ''));
+            $details['region'] = $input["{$prefix}region"] ?? ($details['region'] ?? null);
+        }
+
+        return [$driver, $details, $sameKeys, rtrim($input['asset_url'], '/')];
     }
 
     /** Saves the maps: the provider (its style, key or own server) and where place search goes. */
@@ -136,7 +304,152 @@ class SettingsController extends Controller
         Settings::put('maps.search', $input['map_search']);
         Settings::put('maps.search_url', $input['map_search'] === 'custom' ? $input['map_search_url'] : null);
 
+        Audit::record('settings.updated', properties: ['group' => 'maps', 'provider' => $provider, 'search' => $input['map_search']], workspace: false);
+
         return $this->jsonSuccess(__('Maps saved. Every map now uses :provider.', ['provider' => $this->mapProviderName($provider)]));
+    }
+
+    /**
+     * Saves General: the install's name (empty goes back to the .env's) and how long the audit trail is kept (older
+     * entries are pruned on the hour).
+     */
+    public function updateGeneral(Request $request): JsonResponse
+    {
+        $input = $request->validate([
+            'app_name' => ['nullable', 'string', 'max:'.AppName::MAX],
+            'audit_keep' => ['required', Rule::in(array_keys(self::auditRetentions()))],
+        ], [], ['app_name' => __('name')]);
+
+        $name = trim((string) ($input['app_name'] ?? ''));
+        $name = $name === '' || $name === AppName::default() ? null : $name;
+        $days = $input['audit_keep'] === 'forever' ? null : (int) $input['audit_keep'];
+        $changes = array_filter([
+            'name' => AppName::saved() !== $name ? ['from' => AppName::saved() ?? AppName::default(), 'to' => $name ?? AppName::default()] : null,
+            'keep_days' => AuditLog::keepDays() !== $days ? ['from' => AuditLog::keepDays() ?? 'forever', 'to' => $days ?? 'forever'] : null,
+        ]);
+
+        Settings::put('app.name', $name);
+        // forever is stored as itself, so it isn't read back as the default
+        Settings::put('audit.keep_days', $days ?? 'forever');
+        AppName::apply();
+        if ($changes) {
+            Audit::record('settings.updated', properties: ['group' => 'general', ...$changes], workspace: false);
+        }
+        // the new name shows in the page's title and menu
+        if (isset($changes['name'])) {
+            $this->redirect = route('admin.settings', ['group' => 'general']);
+        }
+
+        return $this->jsonSuccess(__('General settings saved'));
+    }
+
+    /**
+     * The audit trail's retention choices.
+     *
+     * @return array<string, string>
+     */
+    private static function auditRetentions(): array
+    {
+        return ['90' => __('90 days'), '365' => __('1 year'), '730' => __('2 years'), 'forever' => __('Forever')];
+    }
+
+    /**
+     * Saves how email goes out. An SMTP server is checked first by sending the admin a test email; not sending at all
+     * (the log) needs no check.
+     */
+    public function updateMail(Request $request): JsonResponse
+    {
+        [$driver, $details] = $this->mail($request);
+        if ($driver === 'smtp' && ($error = MailSettings::test($details, $request->user()->email))) {
+            return $this->jsonError(__('Couldn\'t send through this server: :error', ['error' => $error]), 422);
+        }
+
+        Settings::put('mail.smtp', $details);
+        Settings::put('mail.driver', $driver);
+        MailSettings::apply();
+        Audit::record('settings.updated', properties: ['group' => 'notifications', 'driver' => $driver, 'host' => $details['host']], workspace: false);
+
+        return $this->jsonSuccess($driver === 'smtp'
+            ? __('Mail saved. A test email went to :email.', ['email' => $request->user()->email])
+            : __('Mail saved. Emails are written to the log, not sent.'));
+    }
+
+    /** Sends the admin a test email with the details given, without saving them. */
+    public function testMail(Request $request): JsonResponse
+    {
+        [, $details] = $this->mail($request, forceSmtp: true);
+        if ($error = MailSettings::test($details, $request->user()->email)) {
+            return $this->jsonError(__('Couldn\'t send through this server: :error', ['error' => $error]), 422);
+        }
+
+        return $this->jsonSuccess(__('Sent: check :email for the test email.', ['email' => $request->user()->email]));
+    }
+
+    /**
+     * How email goes out, asked for: the driver and the SMTP details (validated when it's SMTP; an empty password keeps
+     * the saved one).
+     *
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function mail(Request $request, bool $forceSmtp = false): array
+    {
+        $driver = $forceSmtp ? 'smtp' : $request->validate(['mail_driver' => ['required', Rule::in(MailSettings::DRIVERS)]])['mail_driver'];
+        $saved = MailSettings::details();
+        $smtp = $driver === 'smtp';
+        $input = $request->validate([
+            'mail_host' => [$smtp ? 'required' : 'nullable', 'string', 'max:255'],
+            'mail_port' => [$smtp ? 'required' : 'nullable', 'integer', 'between:1,65535'],
+            'mail_encryption' => [$smtp ? 'required' : 'nullable', Rule::in(MailSettings::ENCRYPTIONS)],
+            'mail_username' => ['nullable', 'string', 'max:255'],
+            'mail_password' => ['nullable', 'string', 'max:255'],
+            'mail_from_address' => ['required', 'email', 'max:255'],
+            'mail_from_name' => ['nullable', 'string', 'max:100'],
+        ], [], [
+            'mail_host' => __('server'), 'mail_port' => __('port'), 'mail_from_address' => __('from address'),
+        ]);
+
+        return [$driver, [
+            'host' => $input['mail_host'] ?? null,
+            'port' => isset($input['mail_port']) ? (int) $input['mail_port'] : null,
+            'encryption' => $input['mail_encryption'] ?? 'tls',
+            'username' => $input['mail_username'] ?? null,
+            // a username changed means a new account: its password isn't kept from the old one
+            'password' => filled($input['mail_password'] ?? null) ? $input['mail_password']
+                : (($input['mail_username'] ?? null) === $saved['username'] ? $saved['password'] : null),
+            'from_address' => $input['mail_from_address'],
+            'from_name' => $input['mail_from_name'] ?? null,
+        ]];
+    }
+
+    /**
+     * Saves the Google app the Google Sheets connector signs in with: its client id and secret (the secret kept when
+     * left empty). Clearing the client id turns Google off.
+     */
+    public function updateGoogle(Request $request): JsonResponse
+    {
+        $hasSecret = filled(Settings::get('google.client_secret'));
+        $input = $request->validate([
+            'google_client_id' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'google_client_secret' => [$hasSecret ? 'nullable' : 'required_with:google_client_id', 'nullable', 'string', 'max:255'],
+        ], [], ['google_client_id' => __('client ID'), 'google_client_secret' => __('client secret')]);
+
+        if (blank($input['google_client_id'] ?? null)) {
+            Settings::put('google.client_id', null);
+            Settings::put('google.client_secret', null);
+
+            Audit::record('settings.updated', properties: ['group' => 'connectors', 'google_sheets' => 'off'], workspace: false);
+
+            return $this->jsonSuccess(__('Google Sheets is off. Spreadsheets already connected stop being updated.'));
+        }
+
+        Settings::put('google.client_id', $input['google_client_id']);
+        if (filled($input['google_client_secret'] ?? null)) {
+            Settings::put('google.client_secret', $input['google_client_secret']);
+        }
+
+        Audit::record('settings.updated', properties: ['group' => 'connectors', 'google_sheets' => 'on'], workspace: false);
+
+        return $this->jsonSuccess(__('Google Sheets saved. Admins can connect spreadsheets under Integrations › Connectors.'));
     }
 
     /** A map provider's name, as the save message gives it. */
@@ -226,6 +539,13 @@ class SettingsController extends Controller
         Route::get('/', [self::class, 'index'])->name('settings');
         Route::post('/storage', [self::class, 'updateStorage'])->name('settings.storage');
         Route::post('/storage/test', [self::class, 'testStorage'])->middleware('throttle:10,1')->name('settings.storage.test');
+        Route::post('/assets', [self::class, 'updateAssets'])->name('settings.assets');
+        Route::post('/assets/test', [self::class, 'testAssets'])->middleware('throttle:10,1')->name('settings.assets.test');
+        Route::post('/limits', [self::class, 'updateLimits'])->name('settings.limits');
         Route::post('/maps', [self::class, 'updateMaps'])->name('settings.maps');
+        Route::post('/google', [self::class, 'updateGoogle'])->name('settings.google');
+        Route::post('/general', [self::class, 'updateGeneral'])->name('settings.general');
+        Route::post('/mail', [self::class, 'updateMail'])->middleware('throttle:10,1')->name('settings.mail');
+        Route::post('/mail/test', [self::class, 'testMail'])->middleware('throttle:10,1')->name('settings.mail.test');
     }
 }

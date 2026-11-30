@@ -1,13 +1,25 @@
-{{-- Storage: where uploaded files are kept and that storage's details (pages/admin-settings.js shows the chosen one's fields and runs Test connection) --}}
+{{-- Storage, in three forms saved on their own: Limits (partials/storage-limits), Private storage (where respondents' files are kept and that
+     storage's details) and Public assets (partials/storage-assets). pages/admin-settings.js shows each storage's fields and runs its test. --}}
+<div class="pc-settings-stack flex flex-col gap-10">
+@include('admin.settings.partials.storage-limits')
+
 <form method="POST" action="{{ route('admin.settings.storage') }}" onsubmit="submitForm(event)" novalidate class="pc-settings-panel" aria-labelledby="storageSettingsTitle" data-storage-form data-test-url="{{ route('admin.settings.storage.test') }}">
     <header class="pc-settings-head">
-        <h2 id="storageSettingsTitle" class="pc-section-title">{{ __('Storage') }}</h2>
-        <p class="pc-section-desc">{{ __('Where files respondents upload are kept. They\'re never public: people with access to a form see them through links that last a few minutes. Switching moves nothing; earlier files stay where they were uploaded.') }}</p>
+        <h2 id="storageSettingsTitle" class="pc-section-title">{{ __('Private storage') }}</h2>
+        <p class="pc-section-desc">{{ __('Where files respondents upload are kept. They\'re never public: only people with access to a form see them, through this app.') }}</p>
     </header>
     <div class="pc-settings-body">
         <div class="flex max-w-160 flex-col gap-5">
             <div>
-                <x-form.select id="driver" name="driver" :label="__('Storage')" :options="collect($storages)->map(fn ($storage) => $storage[0])->all()" :selected="$driver" :search="false" data-storage-driver />
+                {{-- the test sits beside the storage it checks, for the external ones only --}}
+                <div class="flex items-end gap-2">
+                    <div class="min-w-0 grow">
+                        <x-form.select id="driver" name="driver" :label="__('Storage')" :options="collect($storages)->map(fn ($storage) => $storage[0])->all()" :selected="$driver" :search="false" data-storage-driver />
+                    </div>
+                    <button type="button" class="pc-btn pc-btn-secondary pc-btn-icon" data-storage-test data-storage-fields="s3 r2" @if ($driver === 'local') hidden @endif aria-label="{{ __('Test connection') }}" data-pc-tooltip="{{ __('Test connection') }}">
+                        <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
+                    </button>
+                </div>
                 @foreach ($storages as $key => [$name, $hint])
                     <p class="pc-field-hint" data-storage-hint="{{ $key }}" @if ($driver !== $key) hidden @endif>{{ $hint }}</p>
                 @endforeach
@@ -39,11 +51,12 @@
                 <x-form.input id="r2Bucket" name="r2_bucket" :label="__('Bucket')" :value="$r2['bucket'] ?? ''" autocomplete="off" required />
             </div>
 
-            <p class="text-xs text-pc-muted">{{ __('Files up to :mb MB each (SURVEYR_UPLOADS_MAX_KB).', ['mb' => $maxMb]) }}</p>
         </div>
     </div>
     <footer class="pc-settings-foot">
         <button type="submit" class="pc-btn pc-btn-primary">{{ __('Save storage') }}</button>
-        <button type="button" class="pc-btn pc-btn-secondary" data-storage-test>{{ __('Test connection') }}</button>
     </footer>
 </form>
+
+@include('admin.settings.partials.storage-assets')
+</div>
