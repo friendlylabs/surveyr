@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Form;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -39,7 +40,7 @@ class FormTheme
             'color' => ['nullable', 'required_if:palette,custom', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'mode' => ['required', Rule::in(self::MODES)],
             'font' => ['required', Rule::in(self::FONTS)],
-            'backgroundImage' => ['nullable', 'string', 'max:2048', 'starts_with:'.self::assetUrl($form, '')],
+            'backgroundImage' => ['nullable', 'string', 'max:2048', 'starts_with:'.self::assetPrefix($form)],
         ];
     }
 
@@ -62,15 +63,9 @@ class FormTheme
         ];
     }
 
-    /** Where the form's uploaded images live on the public disk. */
-    public static function assetDirectory(Form $form): string
+    /** Where the form's images answer (FormAsset::url), relative: every one of them starts with it. */
+    public static function assetPrefix(Form $form): string
     {
-        return "forms/{$form->hash}";
-    }
-
-    /** The public URL of one of the form's uploads (or, with an empty name, of their folder). */
-    public static function assetUrl(Form $form, string $name): string
-    {
-        return asset('storage/'.self::assetDirectory($form).'/'.$name);
+        return Str::before(route('public.forms.asset', ['form' => $form->hash, 'asset' => str_repeat('0', 20)], false), str_repeat('0', 20));
     }
 }

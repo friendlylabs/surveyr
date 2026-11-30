@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
  * spaces (FormPolicy).
  */
 #[Fillable(['title', 'description', 'content', 'theme', 'opens_at', 'closes_at', 'webhook_url', 'settings'])]
-#[Hidden(['id', 'workspace_id', 'user_id', 'legacy_key', 'access_code', 'webhook_secret', 'flag_group_id'])]
+#[Hidden(['id', 'workspace_id', 'user_id', 'access_code', 'webhook_secret', 'flag_group_id'])]
 class Form extends Model
 {
     /** @use HasFactory<FormFactory> */
@@ -65,6 +65,7 @@ class Form extends Model
         });
         static::deleting(function (Form $form) {
             Upload::withoutGlobalScopes()->where('form_id', $form->id)->lazyById()->each->delete();
+            FormAsset::withoutGlobalScopes()->where('form_id', $form->id)->lazyById()->each->delete();
         });
     }
 

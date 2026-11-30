@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Support\AssetStorage;
 use App\Support\FileStorage;
 use App\Support\Settings;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -14,5 +15,6 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
         Settings::forget();
         FileStorage::fake();
+        AssetStorage::fake();
     }
 }

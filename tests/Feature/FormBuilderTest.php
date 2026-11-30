@@ -5,15 +5,16 @@ namespace Tests\Feature;
 use App\Enums\SpaceRole;
 use App\Enums\WorkspaceRole;
 use App\Models\Form;
+use App\Models\FormAsset;
 use App\Models\Space;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\Zone;
 use App\Models\ZoneSheet;
-use App\Support\FormTheme;
+use App\Support\AssetStorage;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -94,7 +95,6 @@ class FormBuilderTest extends TestCase
         $this->assertSame([[
             'name' => 'Schools',
             'url' => $zone->publicUrl(),
-            'legacyUrl' => null,
             'sheets' => [['name' => 'Kenya', 'columns' => ['Name', 'Column 1']]],
         ]], json_decode(json_encode($config), true));
     }
@@ -113,6 +113,34 @@ class FormBuilderTest extends TestCase
         $this->assertSame(1, $form->revision);
         $this->assertSame('Household water access', $form->title);
         $this->assertSame('household-water-access', $form->slug);
+    }
+
+    public function test_files_kept_as_text_are_quietly_taken_out_of_the_form(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+        $image = 'data:image/png;base64,iVBORw0KGgo=';
+
+        $this->actingAs($user)->postJson(route('forms.build.save', $form), ['revision' => 0, 'content' => [
+            'logo' => $image,
+            'pages' => [['name' => 'page1', 'elements' => [
+                ['type' => 'file', 'name' => 'photo', 'storeDataAsText' => true],
+                ['type' => 'signaturepad', 'name' => 'sign', 'storeDataAsText' => false],
+                ['type' => 'image', 'name' => 'map', 'imageLink' => $image],
+                ['type' => 'imagepicker', 'name' => 'pick', 'choices' => [['value' => 'a', 'imageLink' => $image], ['value' => 'b', 'imageLink' => 'https://example.org/b.png']]],
+                ['type' => 'html', 'name' => 'intro', 'html' => '<p>Hi</p><img src="'.$image.'" alt="logo">'],
+            ]]],
+        ]])->assertOk()->assertJsonPath('success', true);
+
+        $content = $form->fresh()->content;
+        $elements = $content['pages'][0]['elements'];
+        $this->assertArrayNotHasKey('logo', $content);
+        $this->assertSame(['type' => 'file', 'name' => 'photo'], $elements[0]);
+        $this->assertSame(['type' => 'signaturepad', 'name' => 'sign'], $elements[1]);
+        $this->assertSame(['type' => 'image', 'name' => 'map'], $elements[2]);
+        $this->assertSame([['value' => 'a'], ['value' => 'b', 'imageLink' => 'https://example.org/b.png']], $elements[3]['choices']);
+        $this->assertSame('<p>Hi</p><img src="" alt="logo">', $elements[4]['html']);
+        $this->assertStringNotContainsString('base64', json_encode($content));
     }
 
     public function test_a_translated_survey_title_uses_the_default_language(): void
@@ -224,28 +252,57 @@ class FormBuilderTest extends TestCase
         $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => 'https://tracker.example.com/pixel.png']))
             ->assertStatus(422)->assertJsonValidationErrors('backgroundImage');
 
-        $own = FormTheme::assetUrl($form, 'abc.png');
+        $own = FormAsset::factory()->of($form)->create()->url();
         $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own]))->assertOk();
         $this->assertSame($own, $form->fresh()->theme['backgroundImage']);
     }
 
-    public function test_images_are_stored_on_the_public_disk(): void
+    public function test_images_go_to_the_public_asset_storage_and_answer_at_the_forms_own_address(): void
     {
-        Storage::fake('public');
+        AssetStorage::fake();
         $user = $this->member();
         $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
 
         $response = $this->actingAs($user)->post(route('forms.assets', $form), ['file' => UploadedFile::fake()->image('logo.png')], ['Accept' => 'application/json'])
             ->assertOk()->assertJson(['success' => true]);
 
-        $name = basename($response->json('url'));
-        Storage::disk('public')->assertExists(FormTheme::assetDirectory($form).'/'.$name);
-        $this->assertStringStartsWith(FormTheme::assetUrl($form, ''), $response->json('url'));
+        // recorded, kept on this server (the default), and the form refers to it by the app's address, relative
+        $asset = FormAsset::sole();
+        AssetStorage::disk('local')->assertExists($asset->path);
+        $this->assertSame(['local', 'logo.png'], [$asset->disk, $asset->name]);
+        $this->assertSame("/form/{$form->hash}/assets/{$asset->hash}", $response->json('url'));
+
+        // anyone can open it, cached for long; another form's address doesn't reach it
+        auth()->logout();
+        $this->get($response->json('url'))->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Cache-Control', 'immutable, max-age=2592000, public');
+        $other = Form::factory()->in($this->workspace)->create();
+        $this->get("/form/{$other->hash}/assets/{$asset->hash}")->assertNotFound();
+
+        // the largest image is the install's
+        Settings::put('uploads.asset_max_kb', 1);
+        $this->actingAs($user)->post(route('forms.assets', $form), ['file' => UploadedFile::fake()->image('big.png')->size(20)], ['Accept' => 'application/json'])
+            ->assertStatus(422);
+    }
+
+    public function test_an_image_in_a_public_bucket_is_sent_on_to_its_public_address_and_goes_with_its_form(): void
+    {
+        AssetStorage::fake();
+        Settings::put('assets.driver', 'r2');
+        Settings::put('assets.url', 'https://assets.example.org');
+        $form = Form::factory()->in($this->workspace)->create();
+        $asset = FormAsset::factory()->of($form)->stored()->create(['disk' => 'r2', 'path' => 'forms/x/logo.png']);
+
+        $this->get($asset->url())->assertRedirect('https://assets.example.org/forms/x/logo.png')->assertHeader('Cache-Control', 'immutable, max-age=2592000, public');
+
+        $form->delete();
+        $this->assertSame(0, FormAsset::withoutGlobalScopes()->count());
+        AssetStorage::disk('r2')->assertMissing('forms/x/logo.png');
     }
 
     public function test_svg_and_other_files_are_refused(): void
     {
-        Storage::fake('public');
+        AssetStorage::fake();
         $user = $this->member();
         $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
 
@@ -257,7 +314,7 @@ class FormBuilderTest extends TestCase
 
     public function test_viewers_cannot_change_the_theme_or_upload(): void
     {
-        Storage::fake('public');
+        AssetStorage::fake();
         $viewer = $this->member();
         $form = $this->formInSpace($viewer, SpaceRole::Viewer);
 

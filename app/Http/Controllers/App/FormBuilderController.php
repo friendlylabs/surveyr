@@ -4,12 +4,16 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\Form;
+use App\Models\FormAsset;
 use App\Models\Zone;
+use App\Support\AssetStorage;
+use App\Support\Audit;
+use App\Support\FormContent;
 use App\Support\FormTheme;
+use App\Support\UploadLimits;
 use App\Support\Zones\ZoneFeed;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -23,12 +27,6 @@ use Illuminate\View\View;
  */
 class FormBuilderController extends Controller
 {
-    /** The largest form definition the builder may save, in bytes of JSON. */
-    const MAX_CONTENT_BYTES = 2_000_000;
-
-    /** The largest image the builder may upload, in kilobytes. */
-    const MAX_ASSET_KILOBYTES = 4096;
-
     /** The builder. */
     public function edit(Form $form): View
     {
@@ -41,7 +39,6 @@ class FormBuilderController extends Controller
             ->map(fn (Zone $zone) => [
                 'name' => $zone->name,
                 'url' => $zone->publicUrl(),
-                'legacyUrl' => $zone->legacy_key ? route('zones.public', $zone->legacy_key) : null,
                 'sheets' => $zone->sheets->map(fn ($sheet) => ['name' => $sheet->name, 'columns' => array_column(ZoneFeed::columns($sheet), 'name')])->values(),
             ])->values();
 
@@ -72,23 +69,11 @@ class FormBuilderController extends Controller
             'revision' => ['required', 'integer', 'min:0'],
         ]);
 
-        if (strlen(json_encode($data['content'])) > self::MAX_CONTENT_BYTES) {
-            return $this->jsonError(__('This form is too large to save.'), 422);
+        if ($problem = FormContent::problem($data['content'])) {
+            return $this->jsonError($problem, 422);
         }
 
-        $saved = DB::transaction(function () use ($form, $data) {
-            $current = Form::whereKey($form->getKey())->lockForUpdate()->firstOrFail();
-            if ($current->revision !== $data['revision']) {
-                return null;
-            }
-
-            $current->content = $data['content'];
-            $current->title = $this->titleFrom($data['content']) ?? $current->title;
-            $current->revision++;
-            $current->save();
-
-            return $current;
-        });
+        $saved = FormContent::save($form, $data['content'], $data['revision']);
 
         if (! $saved) {
             $this->revision = $form->fresh()->revision;
@@ -96,6 +81,7 @@ class FormBuilderController extends Controller
             return $this->jsonError(__('Someone else saved changes to this form. Reload to see them before you carry on.'), 409);
         }
 
+        Audit::recordOnce('form.design_changed', $saved);
         $this->revision = $saved->revision;
         $this->title = $saved->title;
 
@@ -113,36 +99,41 @@ class FormBuilderController extends Controller
         ]));
         $form->save();
 
+        Audit::recordOnce('form.design_changed', $form);
+
         return $this->jsonSuccess(__('Theme saved'));
     }
 
     /**
-     * Stores an image for the form (a logo, a background, a picture in a question) on the public disk, so it isn't
-     * written into the form as text; answers with its URL. SVG is refused: it can carry scripts.
+     * Stores an image for the form (a logo, a background, a picture in a question) in the public asset storage
+     * (AssetStorage), so it isn't written into the form as text; answers with its stable address (FormAsset::url), up to
+     * the install's largest image (UploadLimits). SVG is refused: it can carry scripts.
      */
     public function uploadAsset(Request $request, Form $form): JsonResponse
     {
         Gate::authorize('update', $form);
 
         $request->validate([
-            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:'.self::MAX_ASSET_KILOBYTES],
+            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:'.UploadLimits::assetMaxKb()],
         ]);
+        $file = $request->file('file');
 
-        $path = $request->file('file')->store(FormTheme::assetDirectory($form), 'public');
-        $this->url = FormTheme::assetUrl($form, basename($path));
+        $disk = AssetStorage::active();
+        $path = 'forms/'.$form->hash.'/'.Str::random(40).'.'.($file->extension() ?: 'png');
+        AssetStorage::disk($disk)->putFileAs(dirname($path), $file, basename($path));
+
+        $asset = new FormAsset([
+            'disk' => $disk,
+            'path' => $path,
+            'name' => Str::limit($file->getClientOriginalName() ?: 'image', 250, ''),
+            'type' => $file->getMimeType() ?: 'application/octet-stream',
+            'size' => $file->getSize(),
+        ]);
+        $asset->workspace_id = $form->workspace_id;
+        $asset->form()->associate($form)->save();
+        $this->url = $asset->url();
 
         return $this->jsonSuccess(__('Image uploaded'));
-    }
-
-    /** The survey's own title (the default language's, for a translated one), or null when it has none. */
-    private function titleFrom(array $content): ?string
-    {
-        $title = $content['title'] ?? null;
-        if (is_array($title)) {
-            $title = $title['default'] ?? reset($title);
-        }
-
-        return is_string($title) && trim($title) !== '' ? Str::limit(trim(strip_tags($title)), 255, '') : null;
     }
 
     /** Registers the builder routes (inside the forms prefix). */
