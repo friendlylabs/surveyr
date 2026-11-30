@@ -53,14 +53,15 @@ class FormOverviewTest extends TestCase
             ->assertSee('data-pc-tab-panel="overview" data-pc-open="true"', false)
             ->assertSee('data-pc-tab-panel="settings"', false)
             ->assertDontSee('data-pc-tab-panel="theme"', false)
-            ->assertSee(__('+:count in the last 7 days', ['count' => 3]))
+            ->assertSee(__('+:count this week', ['count' => 3]))
+            ->assertSee(__('All submissions'))
             ->assertSee(__('Daily responses'))
             ->assertSee('data-pc-chart', false)
             ->assertSee('"data":[0,', false)
             ->assertDontSee(__('7-day average'));
     }
 
-    public function test_viewers_get_the_overview_and_submissions_only(): void
+    public function test_viewers_get_the_overview_only(): void
     {
         $viewer = $this->member();
         $space = Space::factory()->in($this->workspace)->withMember($viewer, SpaceRole::Viewer)->create();
@@ -69,7 +70,7 @@ class FormOverviewTest extends TestCase
 
         $this->actingAs($viewer)->get(route('forms.show', [$form, 'tab' => 'settings']))->assertOk()
             ->assertSee('data-pc-tab-panel="overview" data-pc-open="true"', false)
-            ->assertSee('data-pc-tab-panel="submissions"', false)
+            ->assertSee(__('All submissions'))
             ->assertDontSee('data-pc-tab-panel="settings"', false)
             ->assertDontSee(route('forms.build', $form), false);
 
@@ -87,14 +88,17 @@ class FormOverviewTest extends TestCase
             ->assertSee(route('public.forms.show', $form), false);
     }
 
-    public function test_the_submissions_tab_leads_to_all_submissions(): void
+    public function test_the_overview_leads_to_all_submissions(): void
     {
         $owner = $this->member();
         $form = Form::factory()->in($this->workspace)->ownedBy($owner)->create();
         Submission::factory()->to($form)->count(2)->create();
 
+        // the old Submissions tab address opens the overview, which holds them now
         $this->actingAs($owner)->get(route('forms.show', [$form, 'tab' => 'submissions']))->assertOk()
-            ->assertSee('data-pc-tab-panel="submissions" data-pc-open="true"', false)
+            ->assertViewHas('tab', 'overview')
+            ->assertSee('data-pc-tab-panel="overview" data-pc-open="true"', false)
+            ->assertDontSee('data-pc-tab-panel="submissions"', false)
             ->assertSee(__('All submissions'))
             ->assertSee(route('forms.responses', $form), false);
     }

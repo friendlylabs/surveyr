@@ -17,7 +17,7 @@ use Illuminate\View\View;
  * FormOverviewController
  *
  * A form's overview, the first screen when a form is opened: its status and actions, then tabs (?tab=) for an Overview
- * (response stats and the last 30 days), its Submissions, and, for those who can edit it, its Settings.
+ * (response stats, the last 30 days, flags and the ways into its responses) and, for those who can edit it, Settings.
  */
 class FormOverviewController extends Controller
 {
@@ -30,7 +30,7 @@ class FormOverviewController extends Controller
         Gate::authorize('view', $form);
 
         $canEdit = Gate::allows('update', $form);
-        $tabs = $canEdit ? ['overview', 'submissions', 'settings'] : ['overview', 'submissions'];
+        $tabs = $canEdit ? ['overview', 'settings'] : ['overview'];
 
         $this->form = $form;
         $this->canEdit = $canEdit;
@@ -39,6 +39,9 @@ class FormOverviewController extends Controller
         $this->daily = $this->daily($form);
         $this->flagStats = $this->flagStats($form);
         $this->views = $this->views($form);
+        // the questions a new view's rules can use (partials/overview/add-view)
+        $this->fields = SubmissionFilters::fieldsFor($form);
+        $this->archived = $form->submissions()->archived()->count();
 
         if ($canEdit) {
             $this->data += $settings->sectionData($request, $form);
@@ -48,7 +51,8 @@ class FormOverviewController extends Controller
     }
 
     /**
-     * The form's saved views, each with how many (unarchived) responses it shows and its rules in words.
+     * The form's saved views, each with how many (unarchived) responses it shows, in all and from the last 7 days, and
+     * its rules in words.
      *
      * @return Collection<int, SubmissionView>
      */
@@ -59,6 +63,7 @@ class FormOverviewController extends Controller
         return $form->views()->with('user')->get()->each(function (SubmissionView $view) use ($form, $fields) {
             $filters = SubmissionFilters::normalise($view->filters, $fields);
             $view->matches = $form->submissions()->active()->tap(fn ($query) => SubmissionFilters::apply($query, $filters))->count();
+            $view->matchesThisWeek = $form->submissions()->active()->where('created_at', '>=', now()->subDays(7))->tap(fn ($query) => SubmissionFilters::apply($query, $filters))->count();
             $view->summary = SubmissionFilters::describe($filters, $fields);
             $view->canChange = Gate::allows('delete', $view);
         });

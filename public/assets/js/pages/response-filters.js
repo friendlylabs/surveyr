@@ -7,8 +7,8 @@
  * on hover (app.css .pc-filter-insert).
  *
  * Every [data-filter-panel] on the page is one (its config is the script its data-filter-config names). A panel with
- * data-filter-mode="post" is a form instead (a report's filters for one of its forms): Apply posts the filters as JSON
- * in its `filters` field, and Clear posts none.
+ * data-filter-mode="post" is a form instead (a report's filters for one of its forms, a new view on a form's overview):
+ * submitting it posts the filters as JSON in its `filters` field, and Clear, where there is one, posts none.
  */
 (function () {
   document.querySelectorAll("[data-filter-panel]").forEach((panel) => {
@@ -170,7 +170,7 @@
       form.addEventListener("submit", () => {
         form.querySelector('input[name="filters"]').value = JSON.stringify(read());
       }, true);
-      panel.querySelector("[data-filter-clear]").addEventListener("click", () => {
+      panel.querySelector("[data-filter-clear]")?.addEventListener("click", () => {
         list.replaceChildren();
         panel.querySelectorAll('input[name="from"], input[name="to"]').forEach((input) => (input.value = ""));
         syncEmpty();

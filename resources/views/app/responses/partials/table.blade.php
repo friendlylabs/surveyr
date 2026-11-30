@@ -22,7 +22,7 @@
                     </a>
                 @endforeach
                 <div class="pc-dropdown-divider"></div>
-                <a href="{{ route('forms.show', [$form, 'tab' => 'submissions']) }}" class="pc-dropdown-item" role="menuitem">
+                <a href="{{ route('forms.show', $form).'#formViews' }}" class="pc-dropdown-item" role="menuitem">
                     <i class="fa-regular fa-gear text-base" aria-hidden="true"></i>{{ __('Manage views') }}
                 </a>
             </div>

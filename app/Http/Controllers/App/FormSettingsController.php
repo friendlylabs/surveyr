@@ -8,10 +8,11 @@ use App\Models\Form;
 use App\Models\Space;
 use App\Models\User;
 use App\Policies\Concerns\ChecksWorkspaceRole;
+use App\Support\Audit;
 use App\Support\CurrentWorkspace;
 use App\Support\DateFormat;
+use App\Support\FormContent;
 use App\Support\Webhooks;
-use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,9 +26,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * FormSettingsController
  *
- * A form's settings in four sections (the overview's Settings tab), each saved on its own: General (title, description, and for those who manage the
- * form its spaces and collaborators), Access (when it opens and closes, an access code), Submission (where
- * respondents go afterwards, a webhook) and Flags (the flag group its responses are flagged from). Editors change them (FormPolicy::update); sharing needs FormPolicy::manage.
+ * A form's settings in three sections (the overview's Settings tab), each saved on its own: General (title,
+ * description, the flag group its responses are flagged from, and for those who manage the form its spaces and
+ * collaborators), Access (when it opens and closes, an access code) and Submission (where respondents go afterwards, a
+ * webhook). Editors change them (FormPolicy::update); sharing needs FormPolicy::manage.
  */
 class FormSettingsController extends Controller
 {
@@ -63,8 +65,9 @@ class FormSettingsController extends Controller
     }
 
     /**
-     * General: title and description; with manage, its spaces and collaborators too. A space the user may not add
-     * forms to keeps the form whatever is posted, so nobody takes a form out of a space they don't run.
+     * General: title, description and flag group; with manage, its spaces and collaborators too. Another flag group's
+     * flags mean nothing here, so a change of group clears its responses' flags. A space the user may not add forms to
+     * keeps the form whatever is posted, so nobody takes a form out of a space they don't run.
      */
     public function updateGeneral(Request $request, Form $form): JsonResponse
     {
@@ -78,13 +81,29 @@ class FormSettingsController extends Controller
             'spaces.*' => ['string'],
             'collaborators' => ['array'],
             'collaborators.*' => ['string'],
+            'flag_group' => ['nullable', 'string'],
         ]);
 
-        DB::transaction(function () use ($request, $form, $data, $canManage) {
+        // a save without the field (not the settings form's) leaves the flag group as it is
+        $changesGroup = $request->exists('flag_group');
+        $hash = $data['flag_group'] ?? null;
+        $group = $hash ? FlagGroup::query()->where('hash', $hash)->first() : null;
+        if ($hash && ! $group) {
+            throw ValidationException::withMessages(['flag_group' => __('Pick one of the workspace\'s flag groups.')]);
+        }
+
+        DB::transaction(function () use ($request, $form, $data, $canManage, $changesGroup, $group) {
             $form->title = $data['title'];
             $form->description = $data['description'] ?? null;
+            // another flag group (or none) clears the responses' flags: the old keys mean nothing in it
+            if ($changesGroup && $form->flag_group_id !== $group?->id) {
+                $form->submissions()->whereNotNull('flag')->update(['flag' => null, 'flagged_by' => null, 'flagged_at' => null]);
+            }
+            if ($changesGroup) {
+                $form->flagGroup()->associate($group);
+            }
             // the builder takes the survey's title as the form's, so the two change together
-            $this->changeContent($form, fn (array $content) => $this->withTitle($content, $data['title']));
+            FormContent::change($form, fn (array $content) => FormContent::withTitle($content, $data['title']));
             $form->save();
 
             if (! $canManage) {
@@ -99,6 +118,10 @@ class FormSettingsController extends Controller
             $form->collaborators()->sync($this->members($form)->whereIn('hash', $data['collaborators'] ?? [])->modelKeys());
         });
 
+        Audit::record('form.settings_changed', $form, ['section' => 'general']);
+        if ($canManage) {
+            Audit::record('form.shared', $form, ['spaces' => $form->spaces()->pluck('name')->all(), 'collaborators' => $form->collaborators()->pluck('name')->all()]);
+        }
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__('Settings saved'));
@@ -128,6 +151,7 @@ class FormSettingsController extends Controller
         $form->closes_at = $closesAt;
         $form->access_code = filled($data['access_code'] ?? null) ? $data['access_code'] : null;
         $form->save();
+        Audit::record('form.settings_changed', $form, ['section' => 'access', 'opens_at' => $form->opens_at, 'closes_at' => $form->closes_at, 'access_code' => $form->access_code]);
 
         $this->redirect = url()->previous();
 
@@ -146,15 +170,7 @@ class FormSettingsController extends Controller
 
         DB::transaction(function () use ($form, $data) {
             // SurveyJS sends respondents to the survey's navigateToUrl when they complete it
-            $this->changeContent($form, function (array $content) use ($data) {
-                if (filled($data['redirect_url'] ?? null)) {
-                    $content['navigateToUrl'] = $data['redirect_url'];
-                } else {
-                    unset($content['navigateToUrl']);
-                }
-
-                return $content;
-            });
+            FormContent::change($form, fn (array $content) => FormContent::withRedirect($content, $data['redirect_url'] ?? null));
             $form->webhook_url = $data['webhook_url'] ?? null;
             // a webhook signs its requests; it gets its secret when it's first set and keeps it
             if ($form->webhook_url && ! $form->webhook_secret) {
@@ -162,65 +178,11 @@ class FormSettingsController extends Controller
             }
             $form->save();
         });
+        Audit::record('form.settings_changed', $form, ['section' => 'submission', 'redirect_url' => $data['redirect_url'] ?? null, 'webhook_url' => $form->webhook_url]);
 
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__('Settings saved'));
-    }
-
-    /**
-     * Flags: the flag group its responses are flagged from, or none. Another group's flags mean nothing here, so a change
-     * of group clears its responses' flags.
-     */
-    public function updateFlags(Request $request, Form $form): JsonResponse
-    {
-        Gate::authorize('update', $form);
-
-        $hash = $request->validate(['flag_group' => ['nullable', 'string']])['flag_group'] ?? null;
-        $group = $hash ? FlagGroup::query()->where('hash', $hash)->first() : null;
-        if ($hash && ! $group) {
-            throw ValidationException::withMessages(['flag_group' => __('Pick one of the workspace\'s flag groups.')]);
-        }
-
-        DB::transaction(function () use ($form, $group) {
-            if ($form->flag_group_id !== $group?->id) {
-                $form->submissions()->whereNotNull('flag')->update(['flag' => null, 'flagged_by' => null, 'flagged_at' => null]);
-            }
-            $form->flagGroup()->associate($group);
-            $form->save();
-        });
-        $this->redirect = url()->previous();
-
-        return $this->jsonSuccess(__('Settings saved'));
-    }
-
-    /**
-     * Changes the form's SurveyJS definition and counts it as a revision when it really changed, so a builder left
-     * open elsewhere reloads instead of saving over it (FormBuilderController::save).
-     *
-     * @param  Closure(array): array  $change
-     */
-    private function changeContent(Form $form, Closure $change): void
-    {
-        $before = $form->content ?? [];
-        $after = $change($before);
-
-        if ($after !== $before) {
-            $form->content = $after;
-            $form->revision++;
-        }
-    }
-
-    /** The survey definition with its title set (the default language's, for a translated title). */
-    private function withTitle(array $content, string $title): array
-    {
-        if (is_array($content['title'] ?? null)) {
-            $content['title']['default'] = $title;
-        } else {
-            $content['title'] = $title;
-        }
-
-        return $content;
     }
 
     /**
@@ -261,6 +223,5 @@ class FormSettingsController extends Controller
         Route::post('/{form}/settings/general', [self::class, 'updateGeneral'])->name('forms.settings.general');
         Route::post('/{form}/settings/access', [self::class, 'updateAccess'])->name('forms.settings.access');
         Route::post('/{form}/settings/submission', [self::class, 'updateSubmission'])->name('forms.settings.submission');
-        Route::post('/{form}/settings/flags', [self::class, 'updateFlags'])->name('forms.settings.flags');
     }
 }

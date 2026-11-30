@@ -161,6 +161,22 @@ class SubmissionViewsTest extends TestCase
         $this->assertSame(1, SubmissionFilters::count($filters));
     }
 
+    public function test_a_view_made_on_the_overview_returns_there(): void
+    {
+        $this->actingAs($this->owner)->get(route('forms.show', $this->form))->assertOk()
+            ->assertSee('id="addView"', false)
+            ->assertSee('id="addViewConfig"', false);
+
+        $this->actingAs($this->owner)->postJson(route('forms.views.store', $this->form), [
+            'name' => 'Kongwa only',
+            'description' => 'Homes in Kongwa',
+            'return' => 'overview',
+            'filters' => json_encode(['from' => null, 'to' => null, 'rules' => [$this->rule('village', 'contains', 'kongwa')]]),
+        ])->assertOk()->assertJson(['redirect' => route('forms.show', $this->form).'#formViews']);
+
+        $this->assertSame('Homes in Kongwa', SubmissionView::withoutGlobalScope('workspace')->firstOrFail()->description);
+    }
+
     public function test_a_saved_view_brings_its_filters_back_for_everyone_on_the_form(): void
     {
         $this->respond(['village' => 'Kongwa']);
@@ -229,10 +245,10 @@ class SubmissionViewsTest extends TestCase
         $this->respond(['village' => 'Bahi']);
         SubmissionView::factory()->of($this->form)->create(['user_id' => $this->owner->id, 'name' => 'Kongwa homes', 'filters' => ['rules' => [$this->rule('village', 'contains', 'kongwa')]]]);
 
-        $this->actingAs($this->owner)->get(route('forms.show', [$this->form, 'tab' => 'submissions']))->assertOk()
+        $this->actingAs($this->owner)->get(route('forms.show', $this->form))->assertOk()
             ->assertSee('Kongwa homes')
             ->assertSee('Village contains “kongwa”')
-            ->assertSeeInOrder(['Kongwa homes', '>2<'], false)
-            ->assertSee(route('forms.responses', [$this->form, 'filter' => 1]), false);
+            // this week's 2, 67% of all, 2 in all
+            ->assertSeeInOrder(['Kongwa homes', '>2<', '>67%<', '>2<'], false);
     }
 }

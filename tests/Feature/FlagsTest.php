@@ -18,7 +18,7 @@ use ZipArchive;
 /**
  * FlagsTest
  *
- * Flags (FlagGroupsController, FormSettingsController@updateFlags, FormResponsesController@flag, SubmissionFilters'
+ * Flags (FlagGroupsController, FormSettingsController@updateGeneral, FormResponsesController@flag, SubmissionFilters'
  * flag field): flag groups and who manages them, a form picking its group, flagging responses one at a time and in
  * bulk, filtering by flag, and the overview's and exports' flag figures.
  */
@@ -173,18 +173,23 @@ class FlagsTest extends TestCase
         $other = FlagGroup::factory()->in($this->workspace)->create(['name' => 'Other']);
 
         // saving the same group keeps the flags
-        $this->actingAs($this->owner)->postJson(route('forms.settings.flags', $this->form), ['flag_group' => $this->group->hash])->assertOk();
+        $this->actingAs($this->owner)->postJson(route('forms.settings.general', $this->form), ['title' => 'Water access', 'flag_group' => $this->group->hash])->assertOk();
         $this->assertSame('a1b2c3d4', $response->fresh()->flag);
 
-        $this->actingAs($this->owner)->postJson(route('forms.settings.flags', $this->form), ['flag_group' => $other->hash])->assertOk();
+        $this->actingAs($this->owner)->postJson(route('forms.settings.general', $this->form), ['title' => 'Water access', 'flag_group' => $other->hash])->assertOk();
         $this->assertSame($other->id, $this->form->fresh()->flag_group_id);
         $this->assertNull($response->fresh()->flag);
 
-        $this->actingAs($this->owner)->postJson(route('forms.settings.flags', $this->form), ['flag_group' => 'nosuchgroup0000000000'])
+        $this->actingAs($this->owner)->postJson(route('forms.settings.general', $this->form), ['title' => 'Water access', 'flag_group' => 'nosuchgroup0000000000'])
             ->assertJsonValidationErrors(['flag_group']);
-        $this->actingAs($this->owner)->postJson(route('forms.settings.flags', $this->form), ['flag_group' => ''])->assertOk();
+        $this->actingAs($this->owner)->postJson(route('forms.settings.general', $this->form), ['title' => 'Water access', 'flag_group' => ''])->assertOk();
         $this->assertNull($this->form->fresh()->flag_group_id);
-        $this->actingAs($this->viewer())->postJson(route('forms.settings.flags', $this->form), ['flag_group' => $other->hash])->assertForbidden();
+        $this->actingAs($this->viewer())->postJson(route('forms.settings.general', $this->form), ['title' => 'Water access', 'flag_group' => $other->hash])->assertForbidden();
+
+        // a save without the field leaves the group alone
+        $this->form->flagGroup()->associate($other)->save();
+        $this->actingAs($this->owner)->postJson(route('forms.settings.general', $this->form), ['title' => 'Water access'])->assertOk();
+        $this->assertSame($other->id, $this->form->fresh()->flag_group_id);
     }
 
     public function test_a_response_is_flagged_in_place_noting_who_and_when(): void

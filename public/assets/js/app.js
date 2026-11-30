@@ -6,8 +6,8 @@
  *   - copyToClipboard(textOrElement), underDevelopment(event?)
  *   - [data-pc-confirm]: confirm with pcDialog before following a link / running an action
  *   - clearFormErrors(form), fillForm(form, fields)
- *   - [data-pc-edit="#modal"] + data-pc-payload: fill a shared edit modal from the clicked row and open it
- *   - .pc-modal[data-pc-reset]: its form is emptied each time the modal opens (add dialogs)
+ *   - [data-pc-edit="#modal"] + data-pc-payload: fill a shared edit modal (or side panel) from the clicked row and open it
+ *   - .pc-modal[data-pc-reset], .pc-offcanvas[data-pc-reset]: its form is emptied each time it opens (add dialogs)
  *   - <meta name="pc-toast">: a message flashed by the server (session toast) is toasted on load
  */
 
@@ -202,13 +202,14 @@ function fillForm(form, fields) {
     if (subtitle && payload.subtitle !== undefined) subtitle.textContent = payload.subtitle;
     clearFormErrors(form);
     modal.dispatchEvent(new CustomEvent("pc:filled", { detail: payload }));
-    pcModal.open(modal.id);
+    if (modal.matches(".pc-offcanvas")) pcOffcanvas.open(modal.id);
+    else pcModal.open(modal.id);
   });
 
   // Add dialogs start empty: pc:open doesn't bubble, so listen in the capture phase
   document.addEventListener("pc:open", (e) => {
     const modal = e.target;
-    if (!(modal instanceof Element) || !modal.matches(".pc-modal[data-pc-reset]")) return;
+    if (!(modal instanceof Element) || !modal.matches(".pc-modal[data-pc-reset], .pc-offcanvas[data-pc-reset]")) return;
     const form = modal.querySelector("form");
     if (!form) return;
     form.reset();

@@ -2,7 +2,8 @@
     Floating side panel (pc-offcanvas.js), for record details and edits that shouldn't take the reader off the page:
     inset from the screen edges, with expand (wider panel) and close at the top right above a large title.
     Same contract as <x-dialog.modal>: with `action` the panel is a form posted by submitForm().
-    Slots: default = body, `footer` replaces the Close / submit buttons. size = lg for the wider panel.
+    Slots: default = body, `footer` replaces the Close / submit buttons (:footer="false" leaves the footer out). size = lg for the
+    wider panel; class pc-offcanvas-start (from the left) or pc-offcanvas-bottom (a sheet from the bottom).
 --}}
 @props(['id', 'title', 'subtitle' => null, 'size' => null, 'action' => null, 'submit' => __('Save'), 'footer' => null])
 
@@ -28,13 +29,16 @@
         <div class="pc-offcanvas-body flex flex-col gap-5">
             {{ $slot }}
         </div>
-        <div class="pc-offcanvas-footer">
-            @if ($footer)
-                {{ $footer }}
-            @else
-                <button type="button" class="pc-btn pc-btn-secondary" data-pc-dismiss="offcanvas">{{ __('Close') }}</button>
-                @if ($action)<button type="submit" class="pc-btn pc-btn-primary">{{ $submit }}</button>@endif
-            @endif
-        </div>
+        {{-- :footer="false": no footer at all (the header's close is enough, as in a sheet of choices) --}}
+        @if ($footer !== false)
+            <div class="pc-offcanvas-footer">
+                @if ($footer)
+                    {{ $footer }}
+                @else
+                    <button type="button" class="pc-btn pc-btn-secondary" data-pc-dismiss="offcanvas">{{ __('Close') }}</button>
+                    @if ($action)<button type="submit" class="pc-btn pc-btn-primary">{{ $submit }}</button>@endif
+                @endif
+            </div>
+        @endif
     </{{ $panelTag }}>
 </div>

@@ -1,7 +1,7 @@
 {{-- Access: the schedule and an access code (FormSettingsController@updateAccess) --}}
 <form method="POST" action="{{ route('forms.settings.access', $form) }}" onsubmit="submitForm(event)" novalidate>
     <x-section id="accessSettings" :title="__('Access')" :description="__('When the form takes responses, and a code respondents enter before they see it.')" split>
-        <div class="flex max-w-100 flex-col gap-4">
+        <div class="flex max-w-160 flex-col gap-4">
             <x-form.date id="formOpensAt" name="opens_at" mode="datetime" :label="__('Opens')" :value="$form->opens_at" :hint="__('Empty: open from now.')" />
             <x-form.date id="formClosesAt" name="closes_at" mode="datetime" :label="__('Closes')" :value="$form->closes_at" :hint="__('Empty: no closing date.')" />
             <div>

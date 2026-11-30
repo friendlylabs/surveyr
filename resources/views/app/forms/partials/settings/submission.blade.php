@@ -1,25 +1,24 @@
 {{--
     Submission: a redirect after submitting and a webhook (FormSettingsController@updateSubmission). Once a webhook is
-    saved, each field carries its own action as an icon button (FormWebhooksController): Send test beside the URL, New
-    secret beside the signing secret; Save changes is the section's only full button. Those icons submit the hidden
+    saved, each field carries its own action (FormWebhooksController): TEST at the end of the URL, New secret beside the
+    signing secret; Save changes is the section's only full button. Those icons submit the hidden
     forms after this one (forms can't nest).
 --}}
 <form method="POST" action="{{ route('forms.settings.submission', $form) }}" onsubmit="submitForm(event)" novalidate>
     <x-section id="submissionSettings" :title="__('Submission')" :description="__('What happens once a respondent submits.')" split>
-        <div class="flex max-w-100 flex-col gap-4">
+        <div class="flex max-w-160 flex-col gap-4">
             <x-form.input id="formRedirectUrl" name="redirect_url" type="url" :label="__('Redirect to')" :value="$form->content['navigateToUrl'] ?? null"
                 placeholder="https://" autocomplete="off" :hint="__('Empty: show the form\'s thank-you message.')" />
             <div>
                 <label class="pc-label" for="formWebhookUrl">{{ __('Webhook URL') }}</label>
-                <div class="flex items-center gap-2">
-                    <input id="formWebhookUrl" name="webhook_url" type="url" value="{{ $form->webhook_url }}" class="pc-input min-w-0 flex-1" placeholder="https://" autocomplete="off"
+                {{-- Send test sits at the end of the field once a URL is saved (it tests the saved one) --}}
+                <span class="pc-input-group">
+                    <input id="formWebhookUrl" name="webhook_url" type="url" value="{{ $form->webhook_url }}" @class(['pc-input', 'pe-16' => $form->webhook_url]) placeholder="https://" autocomplete="off"
                         aria-describedby="formWebhookUrlHint formWebhookUrlError">
                     @if ($form->webhook_url)
-                        <button type="submit" form="webhookTestForm" class="pc-btn pc-btn-secondary pc-btn-icon flex-none" aria-label="{{ __('Send test') }}" data-pc-tooltip="{{ __('Send test') }}">
-                            <i class="fa-regular fa-paper-plane text-base" aria-hidden="true"></i>
-                        </button>
+                        <button type="submit" form="webhookTestForm" class="pc-input-addon" aria-label="{{ __('Send test') }}" data-pc-tooltip="{{ __('Send a test to the saved URL') }}">{{ __('TEST') }}</button>
                     @endif
-                </div>
+                </span>
                 <div id="formWebhookUrlHint" class="pc-field-hint">{{ __('Each new response is posted here as JSON. Empty: no webhook.') }}</div>
                 <div id="formWebhookUrlError" class="pc-field-error" hidden></div>
             </div>

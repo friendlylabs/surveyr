@@ -20,7 +20,10 @@ use Illuminate\Support\Facades\Route;
  */
 class SubmissionViewsController extends Controller
 {
-    /** Saves the posted filters as a new view, then opens it: on the responses table, or with return=visualize on Visualize. */
+    /**
+     * Saves the posted filters as a new view, then opens it: on the responses table, with return=visualize on Visualize,
+     * or with return=overview back on the form's overview.
+     */
     public function store(Request $request, Form $form): JsonResponse
     {
         Gate::authorize('view', $form);
@@ -47,12 +50,14 @@ class SubmissionViewsController extends Controller
         return $this->jsonSuccess(__('View updated'));
     }
 
-    /** Where a saved view opens: the page it was saved from (return=visualize), else the responses table. */
+    /** Where a saved view opens: the page it was saved from (return=visualize or overview), else the responses table. */
     private function opened(Request $request, Form $form, SubmissionView $view): string
     {
-        return $request->input('return') === 'visualize'
-            ? route('forms.responses.visualize', [$form, 'view' => $view])
-            : route('forms.responses', [$form, 'view' => $view]);
+        return match ($request->input('return')) {
+            'visualize' => route('forms.responses.visualize', [$form, 'view' => $view]),
+            'overview' => route('forms.show', $form).'#formViews',
+            default => route('forms.responses', [$form, 'view' => $view]),
+        };
     }
 
     /** Deletes a view; its responses are untouched. */

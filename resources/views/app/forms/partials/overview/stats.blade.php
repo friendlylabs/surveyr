@@ -1,31 +1,38 @@
 {{--
-    The overview's stats: responses in all (and the last 7 days), this week against the one before, the latest response
-    and, with a flag group, how many await a flag (the oldest's age; it opens the responses filtered to the unflagged).
+    The overview's figures (pc-overview-stats): responses in all (and this week's), this week against the one before,
+    the latest response and, with a flag group, how many await a flag (opening the responses filtered to them). A
+    column beside the chart on large screens, a compact row above it below that.
 --}}
 @php
     $change = $stats['prev7'] ? (int) round(($stats['last7'] - $stats['prev7']) / $stats['prev7'] * 100) : null;
     // the responses table's filters, as its filter panel sends them (?filters=, base64url JSON)
     $unflaggedFilter = strtr(base64_encode(json_encode(['rules' => [['question' => App\Support\SubmissionFilters::FLAG, 'operator' => 'in', 'value' => [App\Support\SubmissionFilters::UNFLAGGED]]]])), '+/', '-_');
+    $figures = [
+        ['inbox', 'text-pc-brand', number_format($stats['total']), __('Responses'), route('forms.responses', $form),
+            $stats['last7'] ? __('+:count this week', ['count' => number_format($stats['last7'])]) : __('None this week')],
+        ['calendar-check', 'text-pc-info', number_format($stats['last7']), __('This week'), null,
+            $change !== null ? __(':change against last week', ['change' => ($change > 0 ? '+' : '').$change.'%']) : __(':count last week', ['count' => number_format($stats['prev7'])])],
+        // its value says it all ("1d ago"); its name goes in the line under it, like the others' notes
+        ['clock', 'text-pc-warning', $stats['lastAt'] ? $stats['lastAt']->diffForHumans(['short' => true]) : '—', null, null, __('Last response')],
+    ];
+    if ($flagStats) {
+        $figures[] = ['bookmark', 'text-pc-success', number_format($flagStats['unflagged']), __('Awaiting flag'), route('forms.responses', [$form, 'filters' => $unflaggedFilter]),
+            $flagStats['oldestUnflagged'] ? __('Oldest :age', ['age' => $flagStats['oldestUnflagged']->diffForHumans(['short' => true])]) : __('All flagged')];
+    }
 @endphp
 
-<div class="pc-stat-grid mb-6">
-    <x-stat icon="inbox" tone="brand" :label="__('Responses')" :value="number_format($stats['total'])" :href="route('forms.responses', $form)">
-        {{ $stats['last7'] ? __('+:count in the last 7 days', ['count' => number_format($stats['last7'])]) : __('None in the last 7 days') }}
-    </x-stat>
-    <x-stat icon="calendar-check" tone="ink" :label="__('This week')" :value="number_format($stats['last7'])">
-        @if ($change !== null)
-            <span @class(['text-pc-success-ink' => $change >= 0, 'text-pc-danger-ink' => $change < 0])>{{ ($change > 0 ? '+' : '').$change }}%</span>
-            {{ __('against :count the week before', ['count' => number_format($stats['prev7'])]) }}
-        @else
-            {{ __(':count the week before', ['count' => number_format($stats['prev7'])]) }}
-        @endif
-    </x-stat>
-    <x-stat icon="clock" tone="ink" :label="__('Last response')" :value="$stats['lastAt'] ? $stats['lastAt']->diffForHumans(['short' => true]) : '—'">
-        {{ $stats['lastAt'] ? $stats['lastAt']->format('j M Y, H:i') : __('No responses yet') }}
-    </x-stat>
-    @if ($flagStats)
-        <x-stat icon="bookmark" tone="ink" :label="__('Awaiting flag')" :value="number_format($flagStats['unflagged'])" :href="route('forms.responses', [$form, 'filters' => $unflaggedFilter])">
-            {{ $flagStats['oldestUnflagged'] ? __('Oldest :age', ['age' => $flagStats['oldestUnflagged']->diffForHumans(['short' => true])]) : __('All flagged') }}
-        </x-stat>
-    @endif
+<div class="pc-overview-stats">
+    @foreach ($figures as [$icon, $tone, $value, $label, $href, $hint])
+        @php($tag = $href ? 'a' : 'div')
+        <{{ $tag }} @if ($href) href="{{ $href }}" @endif class="pc-overview-stat">
+            <i class="fa-duotone fa-{{ $icon }} pc-overview-stat-icon {{ $tone }}" aria-hidden="true"></i>
+            <span class="min-w-0">
+                <span class="flex flex-wrap items-baseline gap-x-1.5">
+                    <span class="pc-overview-stat-value">{{ $value }}</span>
+                    @if ($label)<span class="pc-overview-stat-label">{{ $label }}</span>@endif
+                </span>
+                <span class="block truncate text-xs text-pc-muted">{{ $hint }}</span>
+            </span>
+        </{{ $tag }}>
+    @endforeach
 </div>
