@@ -5,6 +5,7 @@
  * (AppServiceProvider::routesRegistrar).
  */
 
+use App\Http\Controllers\App\AuditLogController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\ExportsController;
 use App\Http\Controllers\App\FlagGroupsController;
@@ -53,6 +54,7 @@ Route::prefix('reports')->group(function () {
 });
 Route::prefix('spaces')->group(fn () => SpacesController::routes());
 Route::prefix('flags')->group(fn () => FlagGroupsController::routes());
+Route::prefix('audit')->group(fn () => AuditLogController::routes());
 Route::prefix('zones')->group(function () {
     ZoneChangesController::routes();
     ZonesController::routes();

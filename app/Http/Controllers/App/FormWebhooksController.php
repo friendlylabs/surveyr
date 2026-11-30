@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\Form;
 use App\Models\WebhookDelivery;
+use App\Support\Audit;
 use App\Support\Webhooks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
@@ -44,6 +45,7 @@ class FormWebhooksController extends Controller
 
         $form->webhook_secret = Webhooks::secret();
         $form->save();
+        Audit::record('form.webhook_secret_reset', $form);
         $this->redirect = route('forms.show', [$form, 'tab' => 'settings']);
 
         return $this->jsonSuccess(__('New secret made. Update it where you check the signature.'));

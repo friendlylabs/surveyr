@@ -14,10 +14,16 @@
 <x-sidebar.item route="flags" icon="bookmark" :label="__('Flags')" />
 <x-sidebar.item route="zones" icon="server" :label="__('Zones')" />
 
+{{-- the workspace's audit log: its Owner and Admins (an install admin with one workspace has the fuller one under Administration) --}}
+@if (Gate::allows('viewAny', App\Models\AuditLog::class) && ! (Gate::allows('admin') && ! App\Support\Workspaces::multiple()))
+    <x-sidebar.item route="audit" icon="clock-rotate-left" :label="__('Audit log')" />
+@endif
+
 {{-- Administration: admins only --}}
 @can('admin')
     <div class="pc-nav-section-label">{{ __('Administration') }}</div>
     <div class="pc-nav-divider"></div>
     <x-sidebar.item route="admin.users" icon="user-group" :label="__('Users')" />
+    <x-sidebar.item route="admin.audit" icon="clock-rotate-left" :label="__('Audit log')" />
     <x-sidebar.item route="admin.settings" icon="gear" :label="__('Settings')" />
 @endcan

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\FlagGroup;
 use App\Models\Submission;
+use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,7 @@ class FlagGroupsController extends Controller
         $group->user_id = $request->user()->id;
         $group->save();
         $this->redirect = route('flags');
+        Audit::record('flag_group.created', $group);
 
         return $this->jsonSuccess(__(':name created', ['name' => $group->name]));
     }
@@ -66,6 +68,8 @@ class FlagGroupsController extends Controller
         });
         $this->redirect = route('flags');
 
+        Audit::record('flag_group.updated', $flagGroup, ['flags' => array_column($flagGroup->flags ?? [], 'label')]);
+
         return $this->jsonSuccess(__(':name updated', ['name' => $flagGroup->name]));
     }
 
@@ -79,6 +83,8 @@ class FlagGroupsController extends Controller
             $flagGroup->delete();
         });
         $this->redirect = route('flags');
+
+        Audit::record('flag_group.deleted', $flagGroup);
 
         return $this->jsonSuccess(__(':name deleted', ['name' => $flagGroup->name]));
     }

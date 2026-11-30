@@ -8,6 +8,7 @@ use App\Models\Form;
 use App\Models\Space;
 use App\Models\User;
 use App\Policies\Concerns\ChecksWorkspaceRole;
+use App\Support\Audit;
 use App\Support\CurrentWorkspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -67,6 +68,7 @@ class SpacesController extends Controller
             return $space;
         });
 
+        Audit::record('space.created', $space);
         $this->redirect = route('spaces.show', $space);
 
         return $this->jsonSuccess(__(':name created', ['name' => $space->name]));
@@ -108,6 +110,9 @@ class SpacesController extends Controller
     {
         Gate::authorize('update', $space);
         $space->update($this->validated($request));
+        if ($changes = Audit::changes($space, ['name', 'description'])) {
+            Audit::record('space.updated', $space, $changes);
+        }
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__(':name updated', ['name' => $space->name]));
@@ -119,6 +124,7 @@ class SpacesController extends Controller
         Gate::authorize('delete', $space);
         $space->delete();
         $this->redirect = route('spaces');
+        Audit::record('space.deleted', $space);
 
         return $this->jsonSuccess(__(':name deleted', ['name' => $space->name]));
     }
@@ -137,6 +143,7 @@ class SpacesController extends Controller
         }
 
         DB::transaction(fn () => $spaces->each->delete());
+        $spaces->each(fn (Space $space) => Audit::record('space.deleted', $space));
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(trans_choice(':count space deleted|:count spaces deleted', $spaces->count()));
@@ -157,6 +164,7 @@ class SpacesController extends Controller
         }
 
         $space->addMember($user, SpaceRole::from($data['role']));
+        Audit::record('space.member_added', $space, ['member' => $user->name, 'role' => $data['role']]);
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__(':name added to :space', ['name' => $user->name, 'space' => $space->name]));
@@ -177,6 +185,7 @@ class SpacesController extends Controller
         }
 
         $space->addMember($member, $role);
+        Audit::record('space.member_updated', $space, ['member' => $member->name, 'role' => $role->value]);
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__(':name is now :role', ['name' => $member->name, 'role' => $role->label()]));
@@ -195,6 +204,7 @@ class SpacesController extends Controller
         }
 
         $space->members()->detach($member->id);
+        Audit::record('space.member_removed', $space, ['member' => $member->name]);
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__(':name removed from :space', ['name' => $member->name, 'space' => $space->name]));

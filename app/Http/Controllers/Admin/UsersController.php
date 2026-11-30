@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\AccountCreated;
+use App\Support\Audit;
 use App\Support\Workspaces;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -78,6 +79,7 @@ class UsersController extends Controller
         });
 
         $user->notify(new AccountCreated(Password::broker()->createToken($user)));
+        Audit::record('user.created', $user, ['email' => $user->email, 'role_id' => $user->role_id], workspace: false);
 
         $this->redirect = url()->previous();
 
@@ -98,6 +100,9 @@ class UsersController extends Controller
             'email' => $data['email'],
             'role_id' => $data['role_id'],
         ])->save();
+        if ($changes = Audit::changes($user, ['name', 'email', 'role_id'])) {
+            Audit::record('user.updated', $user, $changes, workspace: false);
+        }
 
         $this->redirect = url()->previous();
 
@@ -116,6 +121,8 @@ class UsersController extends Controller
         if ($status !== Password::RESET_LINK_SENT) {
             return $this->jsonError(__($status), 429);
         }
+
+        Audit::record('user.password_link_sent', $user, workspace: false);
 
         return $this->jsonSuccess(__('Password link sent to :email', ['email' => $user->email]));
     }
@@ -154,6 +161,7 @@ class UsersController extends Controller
         }
 
         User::whereKey($users->map->getKey())->update(['disabled_at' => $enable ? null : now()]);
+        $users->each(fn (User $user) => Audit::record($enable ? 'user.enabled' : 'user.disabled', $user, workspace: false));
         $this->redirect = url()->previous();
 
         if ($users->count() === 1) {

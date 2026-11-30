@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\Zone;
 use App\Models\ZoneSheet;
+use App\Support\Audit;
 use App\Support\Zones\ZoneFeed;
 use App\Support\Zones\ZoneReferences;
 use Illuminate\Http\JsonResponse;
@@ -55,6 +56,7 @@ class ZonesController extends Controller
 
             return $zone;
         });
+        Audit::record('zone.created', $zone);
         $this->redirect = route('zones.show', $zone);
 
         return $this->jsonSuccess(__(':name created', ['name' => $zone->name]));
@@ -108,6 +110,7 @@ class ZonesController extends Controller
         if ($zone->isDirty()) {
             $zone->version++;
             $zone->save();
+            Audit::record('zone.updated', $zone, Audit::changes($zone, ['name', 'description', 'is_public']));
         }
         if (! $zone->is_public) {
             ZoneFeed::forget($zone);
@@ -124,6 +127,7 @@ class ZonesController extends Controller
 
         $zone->delete();
         ZoneFeed::forget($zone);
+        Audit::record('zone.deleted', $zone);
         $this->redirect = route('zones');
 
         return $this->jsonSuccess(__(':name deleted', ['name' => $zone->name]));

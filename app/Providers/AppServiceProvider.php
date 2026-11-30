@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\AuditSecurityEvents;
 use App\Models\User;
 use App\Support\CurrentWorkspace;
 use App\Support\Workspaces;
@@ -13,6 +14,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -52,6 +54,9 @@ class AppServiceProvider extends ServiceProvider
 
         $this->defineGates();
         $this->routesRegistrar();
+
+        // sign-ins and account security changes go in the audit trail
+        Event::subscribe(AuditSecurityEvents::class);
 
         // zones' public links: roomy, since a school's respondents share one address and SurveyJS asks again for
         // every dropdown that depends on another answer; answers come from the published file, so they're cheap

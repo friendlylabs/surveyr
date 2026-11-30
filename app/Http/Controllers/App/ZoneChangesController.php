@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\Zone;
 use App\Models\ZoneChange;
+use App\Support\Audit;
 use App\Support\Zones\ZoneChanges;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,12 @@ class ZoneChangesController extends Controller
     {
         Gate::authorize('update', $zone);
 
-        return response()->json((new ZoneChanges($zone, $request->user()))->apply($request->input('ops')));
+        $result = (new ZoneChanges($zone, $request->user()))->apply($request->input('ops'));
+        if ($result['applied'] > 0) {
+            Audit::recordOnce('zone.changed', $zone);
+        }
+
+        return response()->json($result);
     }
 
     /** The batches saved after ?since={version}, oldest first; `reload` when they're no longer all kept. */

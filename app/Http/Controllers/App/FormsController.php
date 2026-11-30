@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Form;
 use App\Models\Space;
 use App\Policies\Concerns\ChecksWorkspaceRole;
+use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
@@ -84,6 +85,7 @@ class FormsController extends Controller
             return $form;
         });
 
+        Audit::record('form.created', $form);
         // a new form opens on its overview, as in Surveyr
         $this->redirect = route('forms.show', $form);
 
@@ -95,6 +97,7 @@ class FormsController extends Controller
     {
         Gate::authorize('archive', $form);
         $form->forceFill(['archived_at' => now()])->save();
+        Audit::record('form.archived', $form);
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__(':title archived', ['title' => $form->title]));
@@ -105,6 +108,7 @@ class FormsController extends Controller
     {
         Gate::authorize('archive', $form);
         $form->forceFill(['archived_at' => null])->save();
+        Audit::record('form.restored', $form);
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__(':title restored', ['title' => $form->title]));
@@ -117,6 +121,7 @@ class FormsController extends Controller
         $restore = $request->boolean('restore');
 
         Form::whereKey($forms->modelKeys())->update(['archived_at' => $restore ? null : now()]);
+        $forms->each(fn (Form $form) => Audit::record($restore ? 'form.restored' : 'form.archived', $form));
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess($restore
@@ -129,6 +134,7 @@ class FormsController extends Controller
     {
         Gate::authorize('delete', $form);
         $form->delete();
+        Audit::record('form.deleted', $form);
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(__(':title deleted', ['title' => $form->title]));
@@ -140,6 +146,7 @@ class FormsController extends Controller
         $forms = $this->ticked($request, 'delete');
 
         DB::transaction(fn () => $forms->each->delete());
+        $forms->each(fn (Form $form) => Audit::record('form.deleted', $form));
         $this->redirect = url()->previous();
 
         return $this->jsonSuccess(trans_choice(':count form deleted|:count forms deleted', $forms->count()));
