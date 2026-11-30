@@ -4,17 +4,13 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\Form;
-use App\Models\Submission;
-use App\Models\Upload;
-use App\Support\FileStorage;
-use App\Support\Webhooks;
+use App\Support\ResponseIntake;
+use App\Support\UploadLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -22,20 +18,15 @@ use Illuminate\View\View;
  *
  * The form as respondents reach it, at /form/{hash}, signed in or not: the form in its theme while it's open, or a page
  * saying why it isn't (archived, not open yet, closed); a form with an access code asks for it first, once per
- * browser session. Sending it stores a Submission. Files are uploaded as they're picked, to private storage
- * (FileStorage); the answer refers to each as "upload:{hash}", and sending the response claims those this browser
- * uploaded. The form's webhook, if it has one, is told about each response (Webhooks).
+ * browser session. Sending it stores a Submission. Files, signatures and recordings are uploaded as they're made, to
+ * private storage (FileStorage); the answer refers to each as "upload:{hash}", and sending the response claims those
+ * this browser uploaded. An answer holding a file as text (a data URL) is refused: nothing is kept that way. The form's
+ * webhook, if it has one, is told about each response (Webhooks).
  */
 class FormsController extends Controller
 {
-    /** The largest response that may be sent, in bytes of JSON. */
-    const MAX_RESPONSE_BYTES = 1_000_000;
-
     /** How long the link previewing a file just uploaded works, in minutes. */
     const PREVIEW_MINUTES = 60;
-
-    /** @var list<string> the uploads the response being sent refers to and may claim */
-    private array $claimed = [];
 
     /** The form, or why it can't be filled in. */
     public function show(Request $request, Form $form): View
@@ -75,31 +66,19 @@ class FormsController extends Controller
             'meta.seconds' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        if (strlen(json_encode($data['data'])) > self::MAX_RESPONSE_BYTES) {
-            return $this->jsonError(__('This response is too large to send.'), 422);
+        if ($problem = ResponseIntake::problem($data['data'])) {
+            return $this->jsonError($problem, 422);
         }
 
-        $submission = new Submission([
-            'data' => $data['data'],
-            'meta' => array_filter(['locale' => $data['meta']['locale'] ?? null, 'seconds' => $data['meta']['seconds'] ?? null], fn ($value) => $value !== null),
-        ]);
-        $submission->workspace_id = $form->workspace_id;
         // staff collecting the form (signed in, in its workspace) are recorded; respondents stay anonymous
         $user = $request->user();
-        $submission->collected_by = $user && $form->workspace->hasMember($user) ? $user->id : null;
-        $submission->ip_address = $request->ip();
-        $submission->form()->associate($form);
-        // the form's row is locked while the response takes the next number; the files it refers to become its own
-        DB::transaction(function () use ($request, $form, $submission) {
-            Form::withoutGlobalScopes()->whereKey($form->id)->lockForUpdate()->value('id');
-            $submission->data = $this->claimUploads($request, $form, $submission, $submission->data);
-            $submission->save();
-            Upload::withoutGlobalScopes()->whereIn('hash', $request->session()->pull($this->uploadsKey($form), []))
-                ->where('form_id', $form->id)->whereNull('submission_id')->whereIn('hash', $this->claimed)
-                ->update(['submission_id' => $submission->id]);
-            // the form's webhook is told once the response is saved
-            Webhooks::queue($form, $submission);
-        });
+        ResponseIntake::store(
+            $form, $data['data'], $data['meta'] ?? [],
+            claimable: (array) $request->session()->get($this->uploadsKey($form), []),
+            collectedBy: $user && $form->workspace->hasMember($user) ? $user->id : null,
+            ip: $request->ip(),
+        );
+        $request->session()->forget($this->uploadsKey($form));
 
         return $this->jsonSuccess(__('Response sent'));
     }
@@ -116,22 +95,12 @@ class FormsController extends Controller
             return $this->jsonError($state === 'locked' ? __('Enter the access code first.') : __('This form isn\'t taking responses.'), 403);
         }
 
-        $request->validate(['file' => ['required', 'file', 'max:'.config('surveyr.uploads.max_kb')]]);
-        $file = $request->file('file');
-
-        $disk = FileStorage::active();
-        $path = 'forms/'.$form->hash.'/'.Str::random(40);
-        FileStorage::disk($disk)->putFileAs(dirname($path), $file, basename($path));
-
-        $upload = new Upload([
-            'disk' => $disk,
-            'path' => $path,
-            'name' => Str::limit($file->getClientOriginalName() ?: 'file', 250, ''),
-            'type' => Str::limit($file->getMimeType() ?: 'application/octet-stream', 150, ''),
-            'size' => $file->getSize(),
-        ]);
-        $upload->workspace_id = $form->workspace_id;
-        $upload->form()->associate($form)->save();
+        // the install's largest file and kinds of file (UploadLimits); types that could run are never among them
+        $request->validate(
+            ['file' => ['required', 'file', 'max:'.UploadLimits::maxKb(), 'extensions:'.implode(',', UploadLimits::extensions())]],
+            ['file.extensions' => __('This kind of file can\'t be uploaded here.')],
+        );
+        $upload = ResponseIntake::upload($form, $request->file('file'));
         $request->session()->push($this->uploadsKey($form), $upload->hash);
 
         $this->data = [];
@@ -139,39 +108,6 @@ class FormsController extends Controller
         $this->preview = URL::temporarySignedRoute('files.upload', now()->addMinutes(self::PREVIEW_MINUTES), ['upload' => $upload->hash]);
 
         return $this->jsonSuccess(__('File uploaded'));
-    }
-
-    /**
-     * The answers with each file that refers to an upload ("upload:{hash}") kept only when this browser uploaded it to
-     * this form and no response has it yet; references to any other are dropped. Notes those it keeps.
-     */
-    private function claimUploads(Request $request, Form $form, Submission $submission, array $data): array
-    {
-        $mine = (array) $request->session()->get($this->uploadsKey($form), []);
-        $available = Upload::withoutGlobalScopes()->where('form_id', $form->id)->whereNull('submission_id')->whereIn('hash', $mine)->pluck('hash')->all();
-
-        $walk = function (array $value) use (&$walk, $available): array {
-            foreach ($value as $key => $item) {
-                if (! is_array($item)) {
-                    continue;
-                }
-                $hash = Upload::hashFrom($item['content'] ?? null);
-                if ($hash !== null) {
-                    if (in_array($hash, $available, true)) {
-                        $this->claimed[] = $hash;
-                    } else {
-                        unset($value[$key]);
-                    }
-
-                    continue;
-                }
-                $value[$key] = $walk($item);
-            }
-
-            return array_is_list($value) ? array_values($value) : $value;
-        };
-
-        return $walk($data);
     }
 
     /** Where the session keeps the uploads this browser made to the form, until a response claims them. */

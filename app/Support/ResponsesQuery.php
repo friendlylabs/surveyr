@@ -59,7 +59,7 @@ class ResponsesQuery
     /** The responses, in no particular order. */
     public function query(): Builder
     {
-        return $this->form->submissions()->getQuery()->{$this->archived ? 'archived' : 'active'}()
+        return $this->form->submissions()->getQuery()->{$this->archived ? 'archived' : 'active'}()->withAnswers()
             ->tap(fn (Builder $query) => SubmissionFilters::apply($query, $this->filters))
             ->when($this->search, fn (Builder $query, string $q) => $query->where('data', 'like', '%'.addcslashes($q, '%_\\').'%'));
     }

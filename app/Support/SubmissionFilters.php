@@ -149,6 +149,11 @@ class SubmissionFilters
             $query->whereDate('created_at', '<=', $filters['to']);
         }
 
+        // rules on answers read them from the payload
+        if (collect($filters['rules'] ?? [])->contains(fn (array $rule) => ($rule['question'] ?? null) !== self::FLAG)) {
+            $query->withAnswers();
+        }
+
         // rules on one question are alternatives; questions must all match
         foreach (collect($filters['rules'] ?? [])->groupBy('question') as $question => $rules) {
             $query->where(function (Builder $group) use ($question, $rules) {

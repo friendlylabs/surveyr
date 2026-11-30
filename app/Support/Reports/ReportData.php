@@ -62,7 +62,7 @@ class ReportData
     {
         $filters = self::filters($form);
 
-        return $form->submissions()->getQuery()->active()->tap(fn (Builder $query) => SubmissionFilters::apply($query, $filters));
+        return $form->submissions()->getQuery()->active()->withAnswers()->tap(fn (Builder $query) => SubmissionFilters::apply($query, $filters));
     }
 
     /**
