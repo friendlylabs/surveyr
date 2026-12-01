@@ -1,11 +1,8 @@
 {{--
-    Responses over time ($summary, $series): the total, the last 30 days against the 30 before, and a chart whose range
-    switch (pages/dashboard.js) redraws it from the year of daily counts without a reload.
+    Responses over time ($summary, $series): the total, the last 30 days' count, and a chart whose range switch
+    (pages/dashboard.js) redraws it from the year of daily counts without a reload.
 --}}
-@php
-    $change = $summary['previous'] ? (int) round(($summary['recent'] - $summary['previous']) / $summary['previous'] * 100) : null;
-    $month = array_slice($series, -30);
-@endphp
+@php($month = array_slice($series, -30))
 
 <section class="pc-card pc-dash-chart" aria-labelledby="dashResponsesTitle">
     <header class="pc-card-header">
@@ -23,13 +20,7 @@
     <div class="pc-card-body">
         <div class="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span class="pc-stat-value">{{ number_format($summary['total']) }}</span>
-            <span class="text-[13px] text-pc-text-2">
-                {{ __(':count in the last 30 days', ['count' => number_format($summary['recent'])]) }}
-                @if ($change !== null)
-                    · <span @class(['text-pc-success-ink' => $change >= 0, 'text-pc-danger-ink' => $change < 0])>{{ ($change > 0 ? '+' : '').$change }}%</span>
-                    {{ __('against the 30 before') }}
-                @endif
-            </span>
+            <span class="text-[13px] text-pc-text-2">{{ __(':count in the last 30 days', ['count' => number_format($summary['recent'])]) }}</span>
         </div>
 
         @if ($summary['total'])

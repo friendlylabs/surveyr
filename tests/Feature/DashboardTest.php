@@ -96,7 +96,7 @@ class DashboardTest extends TestCase
             ->assertViewHas('activeForms', fn ($rows) => $rows[0]['total'] === 1);
     }
 
-    public function test_the_last_30_days_are_set_against_the_30_before(): void
+    public function test_the_total_and_the_last_30_days_are_counted(): void
     {
         $owner = $this->member();
         $form = Form::factory()->in($this->workspace)->ownedBy($owner)->create();
@@ -105,9 +105,10 @@ class DashboardTest extends TestCase
         $this->respond($form, 1, 200);
 
         $this->actingAs($owner)->get(route('dashboard'))
-            ->assertViewHas('summary', ['total' => 6, 'recent' => 3, 'previous' => 2])
+            ->assertViewHas('summary', ['total' => 6, 'recent' => 3])
             ->assertViewHas('series', fn (array $series) => count($series) === 365 && array_sum(array_column($series, 'count')) === 6)
             ->assertViewHas('activeForms', fn ($rows) => $rows[0]['total'] === 6 && $rows[0]['recent'] === 3)
-            ->assertSee('+50%');
+            ->assertSee('3 in the last 30 days')
+            ->assertDontSee('against the 30 before');
     }
 }

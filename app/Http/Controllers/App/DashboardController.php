@@ -79,19 +79,16 @@ class DashboardController extends Controller
     }
 
     /**
-     * Responses in all, in the last 30 days (today included, as the chart counts them) and in the 30 before.
+     * Responses in all and in the last 30 days (today included, as the chart counts them).
      *
      * @param  callable(): Builder  $responses
-     * @return array{total: int, recent: int, previous: int}
+     * @return array{total: int, recent: int}
      */
     private function summary(callable $responses): array
     {
-        $recentStart = CarbonImmutable::today()->subDays(29);
-
         return [
             'total' => $responses()->count(),
-            'recent' => $responses()->where('created_at', '>=', $recentStart)->count(),
-            'previous' => $responses()->where('created_at', '>=', $recentStart->subDays(30))->where('created_at', '<', $recentStart)->count(),
+            'recent' => $responses()->where('created_at', '>=', CarbonImmutable::today()->subDays(29))->count(),
         ];
     }
 
