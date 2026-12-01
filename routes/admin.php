@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\UsersController;
 use App\Http\Middleware\PreventChangesInDemo;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('users')->group(fn () => UsersController::routes());
+// a demo install (SURVEYR_DEMO) shows the users and settings but changes neither
+Route::prefix('users')->middleware(PreventChangesInDemo::class)->group(fn () => UsersController::routes());
 Route::prefix('settings')->middleware(PreventChangesInDemo::class)->group(fn () => SettingsController::routes());
 Route::prefix('audit')->group(fn () => AuditLogController::routes());

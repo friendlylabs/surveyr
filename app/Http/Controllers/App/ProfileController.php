@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\PreventChangesInDemo;
 use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -219,31 +220,38 @@ class ProfileController extends Controller
     public static function routes(): void
     {
         Route::get('/', [self::class, 'index'])->name('profile');
-        Route::post('/', [self::class, 'update'])->name('profile.update');
-        Route::post('/password', [self::class, 'password'])->name('profile.password');
+        // a demo install (SURVEYR_DEMO) keeps its shared account as it is: profile, password, two-factor, passkeys, sessions
+        Route::post('/', [self::class, 'update'])->middleware(PreventChangesInDemo::class)->name('profile.update');
+        Route::post('/password', [self::class, 'password'])->middleware(PreventChangesInDemo::class)->name('profile.password');
 
         // a page visit lands on auth/confirm-password; the profile page's fetches get a 423 and ask in a modal
         Route::middleware('password.confirm:auth.confirm-password')->group(function () {
-            if (Features::enabled(Features::twoFactorAuthentication())) {
-                Route::post('/two-factor', [TwoFactorAuthenticationController::class, 'store'])->name('profile.two-factor.enable');
-                Route::post('/two-factor/confirm', [ConfirmedTwoFactorAuthenticationController::class, 'store'])->name('profile.two-factor.confirm');
-                Route::post('/two-factor/disable', [TwoFactorAuthenticationController::class, 'destroy'])->name('profile.two-factor.disable');
-                Route::get('/two-factor/qr-code', [TwoFactorQrCodeController::class, 'show'])->name('profile.two-factor.qr-code');
-                Route::get('/two-factor/secret-key', [TwoFactorSecretKeyController::class, 'show'])->name('profile.two-factor.secret-key');
-                Route::get('/two-factor/recovery-codes', [RecoveryCodeController::class, 'index'])->name('profile.two-factor.recovery-codes');
-                Route::post('/two-factor/recovery-codes', [RecoveryCodeController::class, 'store'])->name('profile.two-factor.recovery-codes.regenerate');
-            }
-
-            if (Features::enabled(Features::passkeys())) {
-                Route::get('/passkeys/options', [PasskeyRegistrationController::class, 'index'])->name('profile.passkeys.options');
-                Route::post('/passkeys', [PasskeyRegistrationController::class, 'store'])->name('profile.passkeys.store');
-                Route::post('/passkeys/{passkey}/delete', [PasskeyRegistrationController::class, 'destroy'])->name('profile.passkeys.destroy');
-            }
-
-            Route::post('/sessions/others/logout', [self::class, 'destroyOtherSessions'])->name('profile.sessions.destroy-others');
-            Route::post('/sessions/{device}/logout', [self::class, 'destroySession'])->name('profile.sessions.destroy');
+            Route::middleware(PreventChangesInDemo::class)->group(fn () => self::signInRoutes());
 
             AppDevicesController::routes();
         });
+    }
+
+    /** The routes that change how the account signs in: two-factor, passkeys and its other sessions. */
+    private static function signInRoutes(): void
+    {
+        if (Features::enabled(Features::twoFactorAuthentication())) {
+            Route::post('/two-factor', [TwoFactorAuthenticationController::class, 'store'])->name('profile.two-factor.enable');
+            Route::post('/two-factor/confirm', [ConfirmedTwoFactorAuthenticationController::class, 'store'])->name('profile.two-factor.confirm');
+            Route::post('/two-factor/disable', [TwoFactorAuthenticationController::class, 'destroy'])->name('profile.two-factor.disable');
+            Route::get('/two-factor/qr-code', [TwoFactorQrCodeController::class, 'show'])->name('profile.two-factor.qr-code');
+            Route::get('/two-factor/secret-key', [TwoFactorSecretKeyController::class, 'show'])->name('profile.two-factor.secret-key');
+            Route::get('/two-factor/recovery-codes', [RecoveryCodeController::class, 'index'])->name('profile.two-factor.recovery-codes');
+            Route::post('/two-factor/recovery-codes', [RecoveryCodeController::class, 'store'])->name('profile.two-factor.recovery-codes.regenerate');
+        }
+
+        if (Features::enabled(Features::passkeys())) {
+            Route::get('/passkeys/options', [PasskeyRegistrationController::class, 'index'])->name('profile.passkeys.options');
+            Route::post('/passkeys', [PasskeyRegistrationController::class, 'store'])->name('profile.passkeys.store');
+            Route::post('/passkeys/{passkey}/delete', [PasskeyRegistrationController::class, 'destroy'])->name('profile.passkeys.destroy');
+        }
+
+        Route::post('/sessions/others/logout', [self::class, 'destroyOtherSessions'])->name('profile.sessions.destroy-others');
+        Route::post('/sessions/{device}/logout', [self::class, 'destroySession'])->name('profile.sessions.destroy');
     }
 }

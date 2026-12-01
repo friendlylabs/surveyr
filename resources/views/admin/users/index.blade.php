@@ -23,12 +23,12 @@
         <x-slot:bulk>
             <form method="POST" action="{{ route('admin.users.disable-many') }}" onsubmit="submitForm(event)" data-pc-bulk-form="users" data-pc-bulk-for="disabled">
                 <input type="hidden" name="enable" value="1">
-                <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown">
+                <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown" @disabled(config('surveyr.demo'))>
                     <i class="fa-regular fa-user-check text-base" aria-hidden="true"></i>{{ __('Enable') }}
                 </button>
             </form>
             <form method="POST" action="{{ route('admin.users.disable-many') }}" onsubmit="submitForm(event)" data-pc-bulk-form="users" data-pc-bulk-for="active">
-                <button type="submit" class="pc-dropdown-item pc-dropdown-item-danger w-full" role="menuitem" data-pc-dismiss="dropdown" data-pc-confirm="{{ __('Disable the selected?') }}"
+                <button type="submit" class="pc-dropdown-item pc-dropdown-item-danger w-full" role="menuitem" data-pc-dismiss="dropdown" @disabled(config('surveyr.demo')) data-pc-confirm="{{ __('Disable the selected?') }}"
                     data-pc-bulk-confirm="{{ __('Disable :count user?|Disable :count users?') }}" data-pc-confirm-text="{{ __('They are signed out and can\'t sign in until enabled again. Their forms and data stay.') }}" data-pc-confirm-icon="warning" data-pc-confirm-button="{{ __('Disable') }}">
                     <i class="fa-regular fa-ban text-base" aria-hidden="true"></i>{{ __('Disable') }}
                 </button>
@@ -116,7 +116,7 @@
                             </button>
                             @unless ($user->isDisabled())
                                 <form method="POST" action="{{ route('admin.users.password-link', $user) }}" onsubmit="submitForm(event)">
-                                    <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown">
+                                    <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown" @disabled(config('surveyr.demo'))>
                                         <i class="fa-regular fa-key text-base" aria-hidden="true"></i>{{ __('Send password link') }}
                                     </button>
                                 </form>
@@ -124,14 +124,14 @@
                             @if ($user->isDisabled())
                                 <form method="POST" action="{{ route('admin.users.disable', $user) }}" onsubmit="submitForm(event)">
                                     <input type="hidden" name="enable" value="1">
-                                    <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown">
+                                    <button type="submit" class="pc-dropdown-item w-full" role="menuitem" data-pc-dismiss="dropdown" @disabled(config('surveyr.demo'))>
                                         <i class="fa-regular fa-user-check text-base" aria-hidden="true"></i>{{ __('Enable') }}
                                     </button>
                                 </form>
                             @elseif (! $user->is(auth()->user()))
                                 <div class="pc-dropdown-divider"></div>
                                 <form method="POST" action="{{ route('admin.users.disable', $user) }}" onsubmit="submitForm(event)">
-                                    <button type="submit" class="pc-dropdown-item pc-dropdown-item-danger w-full" role="menuitem" data-pc-dismiss="dropdown"
+                                    <button type="submit" class="pc-dropdown-item pc-dropdown-item-danger w-full" role="menuitem" data-pc-dismiss="dropdown" @disabled(config('surveyr.demo'))
                                         data-pc-confirm="{{ __('Disable :name?', ['name' => $user->name]) }}" data-pc-confirm-text="{{ __('They are signed out and can\'t sign in until enabled again. Their forms and data stay.') }}" data-pc-confirm-icon="warning" data-pc-confirm-button="{{ __('Disable') }}">
                                         <i class="fa-regular fa-ban text-base" aria-hidden="true"></i>{{ __('Disable') }}
                                     </button>
@@ -143,6 +143,8 @@
             </tr>
         @endforeach
     </x-table>
+
+    <x-demo-notice :message="__('This is a demo: users can be looked at but not added or changed.')" />
 
     @include('admin.users.partials.add')
     @include('admin.users.partials.update')

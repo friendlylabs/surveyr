@@ -4,10 +4,11 @@
       <x-dialog.modal id="addUser" title="Add user" :action="route('admin.users.store')" submit="Add user">
           fields…
       </x-dialog.modal>
-    Slots: default = body, `footer` replaces the Cancel / submit buttons. size = sm | lg | xl.
+    Slots: default = body, `footer` replaces the Cancel / submit buttons. size = sm | lg | xl. `locked` disables the
+    submit button (a demo install's guarded forms).
     Open with data-pc-trigger="modal" data-pc-target="#id" or pcModal.open('id').
 --}}
-@props(['id', 'title', 'subtitle' => null, 'size' => null, 'action' => null, 'submit' => __('Save'), 'footer' => null])
+@props(['id', 'title', 'subtitle' => null, 'size' => null, 'action' => null, 'submit' => __('Save'), 'footer' => null, 'locked' => false])
 
 @php($panelTag = $action ? 'form' : 'div')
 
@@ -30,7 +31,7 @@
                 {{ $footer }}
             @else
                 <button type="button" class="pc-btn pc-btn-secondary" data-pc-dismiss="modal">{{ __('Cancel') }}</button>
-                @if ($action)<button type="submit" class="pc-btn pc-btn-primary">{{ $submit }}</button>@endif
+                @if ($action)<button type="submit" class="pc-btn pc-btn-primary" @disabled($locked)>{{ $submit }}</button>@endif
             @endif
         </div>
     </{{ $panelTag }}>

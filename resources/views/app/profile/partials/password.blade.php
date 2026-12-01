@@ -31,7 +31,7 @@
             </div>
         </div>
         <div>
-            <button type="submit" class="pc-btn pc-btn-primary">{{ __('Update password') }}</button>
+            <button type="submit" class="pc-btn pc-btn-primary" @disabled(config('surveyr.demo'))>{{ __('Update password') }}</button>
         </div>
     </form>
 </x-section>

@@ -23,7 +23,7 @@
         </div>
 
         <div>
-            <button type="submit" class="pc-btn pc-btn-primary">{{ __('Save changes') }}</button>
+            <button type="submit" class="pc-btn pc-btn-primary" @disabled(config('surveyr.demo'))>{{ __('Save changes') }}</button>
         </div>
     </form>
 </x-section>

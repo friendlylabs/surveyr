@@ -9,8 +9,9 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * PreventChangesInDemo
  *
- * On a demo install (surveyr.demo, SURVEYR_DEMO) turns away every request that would change something, so the
- * routes it guards (the install's settings) can be looked at but not saved or tested. Reads pass through.
+ * On a demo install (surveyr.demo, SURVEYR_DEMO) turns away every request that would change something, so what it
+ * guards can be looked at but not changed: the install's settings, its users, and the signed-in account's profile,
+ * password, two-factor, passkeys and sessions (a demo's visitors share one account). Reads pass through.
  */
 class PreventChangesInDemo
 {
@@ -25,6 +26,6 @@ class PreventChangesInDemo
             return $next($request);
         }
 
-        abort(403, __('Settings can\'t be changed on the demo.'));
+        abort(403, __('This can\'t be changed on the demo.'));
     }
 }

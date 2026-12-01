@@ -42,6 +42,7 @@
         </div>
     </div>
 
+    <x-demo-notice :message="__('This is a demo: the account can be looked at but not changed.')" />
 
     @push('body')
         <script src="@asset('assets/js/pc-webauthn.js')" defer></script>

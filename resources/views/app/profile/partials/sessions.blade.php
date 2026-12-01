@@ -7,7 +7,7 @@
 <x-section id="sessions" :title="__('Sessions')" :description="__('The browsers and Collect app devices signed in to your account. If you don\'t recognise one, sign it out and change your password.')" split>
     @if ($sessions->sum('others') > 0)
         <x-slot:actions>
-            <button type="button" class="pc-btn pc-btn-soft-danger pc-btn-sm" data-session-action="others">{{ __('Log out other browsers') }}</button>
+            <button type="button" class="pc-btn pc-btn-soft-danger pc-btn-sm" data-session-action="others" @disabled(config('surveyr.demo'))>{{ __('Log out other browsers') }}</button>
         </x-slot:actions>
     @endif
     <ul class="pc-section-list">
@@ -38,9 +38,9 @@
                     </div>
                 </div>
                 @if (! $session->current)
-                    <button type="button" class="pc-btn pc-btn-secondary pc-btn-sm" data-session-action="logout" data-session-device="{{ $session->key }}">{{ __('Log out') }}</button>
+                    <button type="button" class="pc-btn pc-btn-secondary pc-btn-sm" data-session-action="logout" @disabled(config('surveyr.demo')) data-session-device="{{ $session->key }}">{{ __('Log out') }}</button>
                 @elseif ($session->others)
-                    <button type="button" class="pc-btn pc-btn-secondary pc-btn-sm" data-session-action="older" data-session-device="{{ $session->key }}">{{ __('End older') }}</button>
+                    <button type="button" class="pc-btn pc-btn-secondary pc-btn-sm" data-session-action="older" @disabled(config('surveyr.demo')) data-session-device="{{ $session->key }}">{{ __('End older') }}</button>
                 @endif
             </li>
         @endforeach
