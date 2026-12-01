@@ -28,10 +28,16 @@ report on the responses, all in one place you host yourself.
   the map tiles and place search every map uses.
 - **Translatable.** Every string goes through Laravel's translations
 
+## Demo
+
+You may find the demo at [https://demo.getsurveyr.com](https://demo.getsurveyr.com)
+
+user: demo@getsurveyr.com
+pass: password
+
 ### Offline collection
 
-[Surveyr Collect](https://github.com/friendlylabs/surveyr-app) collects responses with no connection and syncs them once the device is back online. Get it from the
-[Play Store](https://play.google.com/store/apps/details?id=co.surveyr.collect) app currently supports the original Surveyr API, support in this version is on the way.
+The offline collection is still tied to the legacy version, the new version currently does not support offline collection.
 
 ## Requirements
 
@@ -82,10 +88,10 @@ report on the responses, all in one place you host yourself.
 
 Beyond Laravel's own settings, `.env` takes:
 
-| Variable                           | What it does                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------ |
-| `SURVEYJS_LICENSE_KEY`           | Your SurveyJS developer licence key. Keep it in `.env`; never commit it.           |
-| `SURVEYR_AVATAR_URL`             | Where default avatars come from (`:seed` is replaced per user).                    |
+| Variable                 | What it does                                                               |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `SURVEYJS_LICENSE_KEY` | Your SurveyJS developer licence key. Keep it in `.env`; never commit it. |
+| `SURVEYR_AVATAR_URL`   | Where default avatars come from (`:seed` is replaced per user).          |
 
 Where uploads are kept, how large they may be, and the map provider are set in the app, under **Admin › Settings**. Sign-up rules (open,
 invitation-only, allowed email domains) are in `config/auth.php`.
