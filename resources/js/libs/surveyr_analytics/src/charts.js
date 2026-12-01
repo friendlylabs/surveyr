@@ -24,6 +24,11 @@ function countAndShare(row, locale) {
   return `${formatNumber(row.count, locale)} · ${formatNumber(row.percent, locale)}%`;
 }
 
+/** Text made safe to write as HTML (ApexCharts writes what a legend formatter returns as HTML). */
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+
 /** Bars and columns: one colour, the special rows muted. */
 function rowColours(rows) {
   return rows.map((row) => (row.special ? MUTED : PALETTE[0]));
@@ -144,7 +149,7 @@ function donut(summary, { locale, strings }) {
     series: rows.map((row) => row.count),
     labels: rows.map((row) => row.label),
     colors: rows.map((row, index) => (row.special ? MUTED : PALETTE[index])),
-    legend: { show: true, position: "right", fontSize: "13px", formatter: (label, { seriesIndex }) => `${label} — ${countAndShare(rows[seriesIndex], locale)}` },
+    legend: { show: true, position: "right", fontSize: "13px", formatter: (label, { seriesIndex }) => `${escapeHtml(label)} — ${escapeHtml(countAndShare(rows[seriesIndex], locale))}` },
     dataLabels: { enabled: true, dropShadow: { enabled: false }, formatter: (value) => `${Math.round(value)}%` },
     stroke: { colors: ["--color-pc-surface"], width: 2 },
     plotOptions: { pie: { donut: { size: "62%", labels: { show: true, total: { show: true, label: strings.answered, formatter: () => formatNumber(summary.answered, locale) } } } } },
@@ -250,7 +255,7 @@ function grouped(summary, visual, { locale, rtl, strings }) {
       series: values,
       labels: slices.map((slice) => slice.label),
       colors: slices.map((slice, index) => (slice.special ? MUTED : PALETTE[index])),
-      legend: { show: true, position: "right", fontSize: "13px", formatter: (label, { seriesIndex }) => `${label} — ${number(values[seriesIndex])}` },
+      legend: { show: true, position: "right", fontSize: "13px", formatter: (label, { seriesIndex }) => `${escapeHtml(label)} — ${escapeHtml(number(values[seriesIndex]))}` },
       dataLabels: { enabled: true, dropShadow: { enabled: false }, formatter: (value) => `${Math.round(value)}%` },
       stroke: { colors: ["--color-pc-surface"], width: 2 },
       plotOptions: { pie: { donut: { size: "62%" } } },

@@ -152,6 +152,11 @@ function contents(doc, page, meta) {
 
 // --- cards ---------------------------------------------------------------------------------------------------------
 
+/** The text of a legend formatter's result, which is HTML (ApexCharts writes it as such). */
+function plainText(html) {
+  return new DOMParser().parseFromString(String(html), "text/html").body.textContent.replace(/\s+/g, " ").trim();
+}
+
 /** The legend a chart would draw: each series' (or slice's) colour and label. */
 function legendItems(options) {
   const colours = (options.colors || PALETTE).map((colour) => resolveTokens(colour));
@@ -159,7 +164,7 @@ function legendItems(options) {
   if (type === "donut" || type === "pie") {
     const format = options.legend?.formatter;
     return (options.labels || []).map((label, seriesIndex) => ({
-      label: format ? format(label, { seriesIndex, w: { globals: {} } }) : label,
+      label: format ? plainText(format(label, { seriesIndex, w: { globals: {} } })) : label,
       colour: colours[seriesIndex % colours.length],
     }));
   }
