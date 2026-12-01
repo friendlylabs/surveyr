@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Api\Abilities;
 use App\Support\Audit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -113,6 +114,18 @@ class AuditLogTest extends TestCase
         $this->actingAs($admin)->get(route('admin.audit'))->assertOk()->assertSee('ours')->assertSee('theirs')->assertSee(__('Changed settings'));
         $this->get(route('admin.audit', ['category' => 'admin']))->assertSee(__('Changed settings'))->assertDontSee('ours');
         $this->actingAs($this->member(WorkspaceRole::Admin))->get(route('admin.audit'))->assertForbidden();
+    }
+
+    public function test_the_hourly_prune_names_real_models_including_the_audit_log(): void
+    {
+        $prune = collect(app(Schedule::class)->events())
+            ->first(fn ($event) => str_contains((string) $event->command, 'model:prune'));
+
+        preg_match_all('/--model="([^"]+)"/', (string) $prune?->command, $models);
+        $this->assertContains(AuditLog::class, $models[1]);
+        foreach ($models[1] as $model) {
+            $this->assertTrue(class_exists($model), "{$model} doesn't exist");
+        }
     }
 
     public function test_entries_are_kept_for_the_chosen_time(): void
