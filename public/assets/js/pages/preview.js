@@ -10,11 +10,11 @@
   if (!host || !configEl || !window.surveyjs?.Model) return;
 
   const config = JSON.parse(configEl.textContent);
+  // drawn as respondents see it, its header (logo, title, description) included
   const survey = new surveyjs.Model(config.content);
-  // the page head already shows the title
-  survey.showTitle = false;
-
   survey.applyTheme(surveyjs.buildTheme(config.theme));
+  // the style's mark, question count and Enter to go on (resources/js/surveyjs/theme.js)
+  surveyjs.decorateSurvey(survey, config.theme, { question: pc.t("Question"), enter: pc.t("or press Enter ↵") });
   surveyjs.previewUploads(survey);
 
   surveyjs.renderSurvey(survey, host);

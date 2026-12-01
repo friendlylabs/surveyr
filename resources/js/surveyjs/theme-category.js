@@ -1,9 +1,12 @@
 /**
  * The Theme category of the survey's settings in the Creator's property grid (a paint bucket in the side strip). Each
  * theme choice is a property of the survey drawn by the Creator's own editors: button groups for style, layout and
- * mode, a dropdown of palettes (each with its swatch), a colour editor for a custom palette, a font dropdown and a
- * file editor for the background image. The properties are never written into the form; their values come from and
- * go to the page (`get` / `set`), which keeps them in forms.theme.
+ * mode, a dropdown of palettes (each with its swatch), a colour editor for a custom palette, a font dropdown, a colour
+ * editor for the page, a file editor for the background image and, once there is one, where it goes (behind the form
+ * or filling one half beside it) and how much of it shows. Next to it, the Header category arranges the header: basic
+ * or advanced, and with advanced its width, height, where the logo and the title go, and its background (a colour, an
+ * image and how much of it shows). The properties are never written into the form; their values come from and go to
+ * the page (`get` / `set`), which keeps them in forms.theme.
  */
 import { Serializer, SvgRegistry, addIconsToThemeSet } from "survey-core";
 import { PropertyGridEditorCollection, editorLocalization } from "survey-creator-core";
@@ -58,24 +61,49 @@ export function addThemeCategory({ labels, get, set }) {
     { key: "color", type: "color", title: t("Brand colour"), dependsOn: ["surveyrPalette"], visibleIf: () => get().palette === "custom" },
     { key: "mode", type: "buttongroup", title: t("Mode"), choices: choices([["light", t("Light")], ["dark", t("Dark")]]) },
     { key: "font", type: "dropdown", title: t("Font"), choices: choices(Object.entries(FONTS).map(([v, f]) => [v, t(f.label)])) },
-    { key: "backgroundImage", type: "file", title: t("Background image"), dependsOn: ["surveyrLayout"], visibleIf: () => get().layout === "panels" },
+    { key: "backgroundColor", type: "color", title: t("Page colour") },
+    { key: "backgroundImage", type: "file", title: t("Background image") },
+    { key: "backgroundPlacement", type: "buttongroup", title: t("Image placement"), choices: choices([["cover", t("Cover")], ["left", t("Left half")], ["right", t("Right half")]]), dependsOn: ["surveyrBackgroundImage"], visibleIf: () => !!get().backgroundImage },
+    { key: "backgroundOpacity", type: "number", title: t("Background opacity (%)"), min: 0, max: 100, dependsOn: ["surveyrBackgroundImage"], visibleIf: () => !!get().backgroundImage },
   ];
 
-  properties.forEach((p, index) => {
+  // the Header category (the Creator's own header icon and tab name); its arrangement shows with the advanced header
+  const advanced = () => get().headerView === "advanced";
+  const across = choices([["left", t("Left")], ["center", t("Center")], ["right", t("Right")]]);
+  const down = choices([["top", t("Top")], ["middle", t("Middle")], ["bottom", t("Bottom")]]);
+  const onAdvanced = { dependsOn: ["surveyrHeaderView"], visibleIf: advanced };
+  const headerProperties = [
+    { key: "headerView", type: "buttongroup", title: t("Header"), choices: choices([["basic", t("Basic")], ["advanced", t("Advanced")]]) },
+    { key: "headerWidth", type: "buttongroup", title: t("Header width"), choices: choices([["survey", t("Form width")], ["container", t("Full width")]]), ...onAdvanced },
+    { key: "headerHeight", type: "number", title: t("Header height (px, 0 fits the content)"), ...onAdvanced },
+    { key: "headerLogoX", type: "buttongroup", title: t("Logo position"), choices: across, ...onAdvanced },
+    { key: "headerLogoY", type: "buttongroup", title: t("Logo vertical position"), choices: down, ...onAdvanced },
+    { key: "headerTitleX", type: "buttongroup", title: t("Title position"), choices: across, ...onAdvanced },
+    { key: "headerTitleY", type: "buttongroup", title: t("Title vertical position"), choices: down, ...onAdvanced },
+    { key: "headerBackground", type: "buttongroup", title: t("Header background"), choices: choices([["none", t("None")], ["accent", t("Accent")], ["custom", t("Custom")]]), ...onAdvanced },
+    { key: "headerColor", type: "color", title: t("Header colour"), dependsOn: ["surveyrHeaderView", "surveyrHeaderBackground"], visibleIf: () => advanced() && get().headerBackground === "custom" },
+    { key: "headerImage", type: "file", title: t("Header image"), ...onAdvanced },
+    { key: "headerImageOpacity", type: "number", title: t("Header image opacity (%)"), min: 0, max: 100, dependsOn: ["surveyrHeaderView", "surveyrHeaderImage"], visibleIf: () => advanced() && !!get().headerImage },
+  ];
+
+  const register = (category) => (p, index) => {
     const name = `surveyr${p.key[0].toUpperCase()}${p.key.slice(1)}`;
     if (Serializer.findProperty("survey", name)) return;
     Serializer.addProperty("survey", {
       name: `${name}:${p.type}`,
       displayName: p.title,
-      category: "themes",
+      category,
       visibleIndex: index,
       isSerializable: false,
       ...(p.choices ? { choices: p.choices } : {}),
+      ...(p.min !== undefined ? { minValue: p.min, maxValue: p.max } : {}),
       ...(p.dependsOn ? { dependsOn: p.dependsOn, visibleIf: p.visibleIf } : {}),
       onGetValue: () => get()[p.key] ?? null,
       onSetValue: (obj, value) => set(p.key, value === "" ? null : value),
     });
-  });
+  };
+  properties.forEach(register("themes"));
+  headerProperties.forEach(register("header"));
 
 }
 

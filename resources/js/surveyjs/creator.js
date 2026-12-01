@@ -14,7 +14,7 @@ import { SurveyCreator, renderSurveyCreator } from "survey-creator-js";
 import { QuestionToolbox, editorLocalization, propertyGridCss, setSurveyJSONForPropertyGrid } from "survey-creator-core";
 import { t } from "./translate.js";
 import { DefaultLight, DefaultDark } from "survey-creator-core/themes";
-import { buildTheme, normalise, themeOptions } from "./theme.js";
+import { buildTheme, normalise, themeOptions, decorateSurvey } from "./theme.js";
 import { addThemeCategory } from "./theme-category.js";
 import { previewUploads } from "./uploads.js";
 import "survey-core/survey-core.css";
@@ -45,6 +45,7 @@ window.surveyjs = Object.assign(window.surveyjs || {}, {
   propertyGridCss,
   setSurveyJSONForPropertyGrid,
   buildTheme,
+  decorateSurvey,
   normaliseTheme: normalise,
   addThemeCategory,
   themeOptions,

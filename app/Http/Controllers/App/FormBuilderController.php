@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -88,18 +89,34 @@ class FormBuilderController extends Controller
         return $this->jsonSuccess(__('Saved'));
     }
 
-    /** Saves the theme picked in the builder (FormTheme: style, layout, palette or colour, mode, font, background). */
+    /**
+     * Saves the theme picked in the builder (FormTheme: style, layout, palette or colour, mode, font, background, header)
+     * and answers with it as stored. Images from another form the user can view (a pasted theme) are copied into this
+     * form first, once the other choices pass, so a refused theme copies nothing.
+     */
     public function saveTheme(Request $request, Form $form): JsonResponse
     {
         Gate::authorize('update', $form);
 
-        $form->theme = FormTheme::clean($request->validate(FormTheme::rules($form), [
+        $rules = FormTheme::rules($form);
+        $messages = [
             'backgroundImage.starts_with' => __('Upload the background image here.'),
             'color.regex' => __('Use a colour like #19b394.'),
-        ]));
+            'headerImage.starts_with' => __('Upload the header image here.'),
+            'headerColor.regex' => __('Use a colour like #19b394.'),
+            'backgroundColor.regex' => __('Use a colour like #19b394.'),
+        ];
+
+        $choices = $request->validate(array_diff_key($rules, array_flip(FormTheme::IMAGE_KEYS)), $messages)
+            + $request->only(FormTheme::IMAGE_KEYS);
+        $choices = FormTheme::adoptImages($form, $choices, fn (Form $source): bool => Gate::allows('view', $source));
+        Validator::make($choices, array_intersect_key($rules, array_flip(FormTheme::IMAGE_KEYS)), $messages)->validate();
+
+        $form->theme = FormTheme::clean($choices);
         $form->save();
 
         Audit::recordOnce('form.design_changed', $form);
+        $this->theme = $form->theme;
 
         return $this->jsonSuccess(__('Theme saved'));
     }

@@ -55,6 +55,34 @@ class FormAsset extends Model
         return AssetStorage::disk($this->disk);
     }
 
+    /**
+     * A copy of it in another form (a theme pasted from one form to another), in the asset storage active now. The copy's
+     * path is named after this asset, so copying it to the same form again returns the copy made before.
+     */
+    public function copyTo(Form $form): FormAsset
+    {
+        $path = 'forms/'.$form->hash.'/from-'.$this->hash.'.'.(pathinfo($this->path, PATHINFO_EXTENSION) ?: 'png');
+        $existing = FormAsset::withoutGlobalScopes()->whereBelongsTo($form)->where('path', $path)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $disk = AssetStorage::active();
+        AssetStorage::disk($disk)->writeStream($path, $this->storage()->readStream($this->path));
+
+        $copy = new FormAsset([
+            'disk' => $disk,
+            'path' => $path,
+            'name' => $this->name,
+            'type' => $this->type,
+            'size' => $this->size,
+        ]);
+        $copy->workspace_id = $form->workspace_id;
+        $copy->form()->associate($form)->save();
+
+        return $copy;
+    }
+
     /** Its address in the form: the app's, relative (so a new domain keeps it working). */
     public function url(): string
     {

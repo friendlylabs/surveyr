@@ -214,11 +214,26 @@ class FormBuilderTest extends TestCase
         $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['color' => '#123456']))->assertOk();
 
         $this->assertSame(
-            ['style' => 'brutalist', 'layout' => 'panels', 'palette' => 'ocean', 'color' => null, 'mode' => 'dark', 'font' => 'serif', 'backgroundImage' => null],
+            [
+                'style' => 'brutalist', 'layout' => 'panels', 'palette' => 'ocean', 'color' => null, 'mode' => 'dark', 'font' => 'serif', 'backgroundImage' => null, 'backgroundOpacity' => null,
+                'backgroundPlacement' => null, 'backgroundColor' => null,
+                'headerView' => 'basic', 'headerWidth' => null, 'headerHeight' => null, 'headerLogoX' => null, 'headerLogoY' => null, 'headerTitleX' => null,
+                'headerTitleY' => null, 'headerBackground' => null, 'headerColor' => null, 'headerImage' => null, 'headerImageOpacity' => null,
+            ],
             $form->fresh()->theme,
             'the colour is kept only with the custom palette'
         );
         $this->get(route('forms.preview', $form))->assertSee('brutalist', false);
+    }
+
+    public function test_the_editorial_style_can_be_chosen(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['style' => 'editorial']))->assertOk();
+
+        $this->assertSame('editorial', $form->fresh()->theme['style']);
     }
 
     public function test_a_custom_palette_needs_a_hex_colour(): void
@@ -255,6 +270,156 @@ class FormBuilderTest extends TestCase
         $own = FormAsset::factory()->of($form)->create()->url();
         $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own]))->assertOk();
         $this->assertSame($own, $form->fresh()->theme['backgroundImage']);
+    }
+
+    public function test_a_background_image_can_fill_one_half_of_the_page(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+        $own = FormAsset::factory()->of($form)->create()->url();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own, 'backgroundPlacement' => 'top']))
+            ->assertStatus(422)->assertJsonValidationErrors('backgroundPlacement');
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own, 'backgroundPlacement' => 'left']))->assertOk();
+        $this->assertSame('left', $form->fresh()->theme['backgroundPlacement']);
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own]))->assertOk();
+        $this->assertSame('cover', $form->fresh()->theme['backgroundPlacement'], 'an image covers the form unless told otherwise');
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundPlacement' => 'left']))->assertOk();
+        $this->assertNull($form->fresh()->theme['backgroundPlacement'], 'no image, no placement');
+    }
+
+    public function test_the_page_colour_is_a_hex_colour(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundColor' => 'lime']))
+            ->assertStatus(422)->assertJsonValidationErrors('backgroundColor');
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundColor' => '#CFE09E']))->assertOk();
+        $this->assertSame('#cfe09e', $form->fresh()->theme['backgroundColor']);
+    }
+
+    public function test_a_background_image_keeps_its_opacity(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+        $own = FormAsset::factory()->of($form)->create()->url();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own, 'backgroundOpacity' => 150]))
+            ->assertStatus(422)->assertJsonValidationErrors('backgroundOpacity');
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own, 'backgroundOpacity' => 35]))->assertOk();
+        $this->assertSame(35, $form->fresh()->theme['backgroundOpacity']);
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $own]))->assertOk();
+        $this->assertSame(100, $form->fresh()->theme['backgroundOpacity'], 'an image shows fully unless told otherwise');
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundOpacity' => 35]))->assertOk();
+        $this->assertNull($form->fresh()->theme['backgroundOpacity'], 'no image, no opacity');
+    }
+
+    public function test_the_advanced_header_arrangement_is_saved(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices([
+            'headerView' => 'advanced', 'headerWidth' => 'container', 'headerHeight' => 240, 'headerLogoX' => 'left', 'headerLogoY' => 'top',
+            'headerTitleX' => 'right', 'headerTitleY' => 'top', 'headerBackground' => 'custom', 'headerColor' => '#ABCDEF',
+        ]))->assertOk();
+
+        $theme = $form->fresh()->theme;
+        $this->assertSame(['advanced', 'container', 240, 'right', 'top'], [$theme['headerView'], $theme['headerWidth'], $theme['headerHeight'], $theme['headerTitleX'], $theme['headerTitleY']]);
+        $this->assertSame('#abcdef', $theme['headerColor']);
+    }
+
+    public function test_the_basic_header_keeps_no_arrangement(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['headerView' => 'basic', 'headerTitleX' => 'right', 'headerHeight' => 300]))->assertOk();
+
+        $theme = $form->fresh()->theme;
+        $this->assertSame('basic', $theme['headerView']);
+        $this->assertNull($theme['headerTitleX'], 'the arrangement is kept only with the advanced header');
+        $this->assertNull($theme['headerHeight']);
+    }
+
+    public function test_unknown_header_choices_are_refused(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices([
+            'headerView' => 'fancy', 'headerLogoX' => 'middle', 'headerTitleY' => 'left', 'headerHeight' => 5000,
+        ]))->assertStatus(422)->assertJsonValidationErrors(['headerView', 'headerLogoX', 'headerTitleY', 'headerHeight']);
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['headerView' => 'advanced', 'headerBackground' => 'custom']))
+            ->assertStatus(422)->assertJsonValidationErrors('headerColor');
+    }
+
+    public function test_a_header_image_must_be_one_of_the_forms_uploads(): void
+    {
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['headerView' => 'advanced', 'headerImage' => 'https://tracker.example.com/pixel.png']))
+            ->assertStatus(422)->assertJsonValidationErrors('headerImage');
+
+        $own = FormAsset::factory()->of($form)->create()->url();
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['headerView' => 'advanced', 'headerImage' => $own]))->assertOk();
+        $this->assertSame($own, $form->fresh()->theme['headerImage']);
+        $this->assertSame(100, $form->fresh()->theme['headerImageOpacity'], 'a header image shows fully unless told otherwise');
+
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['headerView' => 'advanced', 'headerImage' => $own, 'headerImageOpacity' => 101]))
+            ->assertStatus(422)->assertJsonValidationErrors('headerImageOpacity');
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['headerView' => 'advanced', 'headerImage' => $own, 'headerImageOpacity' => 40]))->assertOk();
+        $this->assertSame(40, $form->fresh()->theme['headerImageOpacity']);
+    }
+
+    public function test_a_pasted_theme_copies_another_forms_images_into_the_form(): void
+    {
+        AssetStorage::fake();
+        $user = $this->member();
+        $source = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+        $image = $this->actingAs($user)->post(route('forms.assets', $source), ['file' => UploadedFile::fake()->image('beach.png')], ['Accept' => 'application/json'])->json('url');
+
+        // a theme refused for another choice copies nothing
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $image, 'style' => 'unknown']))->assertStatus(422);
+        $this->assertSame(0, FormAsset::whereBelongsTo($form)->count());
+
+        $response = $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $image, 'backgroundOpacity' => 50]))->assertOk();
+
+        // the theme points at a copy in this form, kept with its file, and answers with the address it saved
+        $copy = FormAsset::whereBelongsTo($form)->sole();
+        $this->assertSame($copy->url(), $form->fresh()->theme['backgroundImage']);
+        $this->assertSame($copy->url(), $response->json('theme.backgroundImage'));
+        $this->assertSame([50, 'beach.png'], [$form->fresh()->theme['backgroundOpacity'], $copy->name]);
+        AssetStorage::disk($copy->disk)->assertExists($copy->path);
+
+        // saving the same pasted theme again reuses the copy
+        $this->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $image]))->assertOk();
+        $this->assertSame(1, FormAsset::whereBelongsTo($form)->count());
+    }
+
+    public function test_a_pasted_theme_cant_take_images_from_a_form_the_user_cant_open(): void
+    {
+        AssetStorage::fake();
+        $owner = $this->member();
+        $source = Form::factory()->in($this->workspace)->ownedBy($owner)->create();
+        $image = $this->actingAs($owner)->post(route('forms.assets', $source), ['file' => UploadedFile::fake()->image('private.png')], ['Accept' => 'application/json'])->json('url');
+
+        $user = $this->member();
+        $form = Form::factory()->in($this->workspace)->ownedBy($user)->create();
+        $this->actingAs($user)->postJson(route('forms.theme', $form), $this->themeChoices(['backgroundImage' => $image]))
+            ->assertStatus(422)->assertJsonValidationErrors('backgroundImage');
+        $this->assertSame(0, FormAsset::whereBelongsTo($form)->count());
     }
 
     public function test_images_go_to_the_public_asset_storage_and_answer_at_the_forms_own_address(): void

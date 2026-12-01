@@ -6,8 +6,8 @@
  * and focused states keep SurveyJS's (more specific) rules.
  */
 .sd-root-modern .sd-title.sd-container-modern__title {
-  /* the title band: clear in the panelless layout (--surveyr-header-backcolor), else the panel colour as usual */
-  background-color: var(--surveyr-header-backcolor, var(--sjs-general-backcolor, var(--background, #fff)));
+  /* the title band sits on the page background, not in a panel-coloured box */
+  background-color: transparent;
 }
 
 .sd-root-modern .sd-item__decorator {
@@ -27,4 +27,141 @@
 /* read-only (a response on display): SurveyJS drops the rings; a theme with its own decorator ring keeps it */
 .sd-root-modern .sd-item--readonly.sd-item--readonly .sd-item__decorator {
   box-shadow: var(--surveyr-decorator-shadow, none);
+}
+/*
+ * The background image stays put while the questions scroll: the image layer is pinned (sticky) at the top of whatever
+ * scrolls the form, one screen tall (--surveyr-viewport, measured by decorateSurvey in theme.js; a screen without it),
+ * and the form is pulled up over it. A side image (theme.js backgroundPlacement left / right) is half as wide, set to
+ * its side, with the form padded into the other half (the --surveyr-image-* / --surveyr-content-* variables; unset,
+ * the image covers the whole form). The wrapper is a size container, so when the form itself is narrow (a phone, the
+ * builder's phone preview) a side image becomes a band across the top that scrolls away, the questions under it
+ * (the --surveyr-band-* variables).
+ */
+.sd-root-modern__wrapper--has-image {
+  container: surveyr-form / inline-size;
+}
+
+.sd-root-modern__wrapper--has-image > .sd-root_background-image {
+  position: sticky;
+  inset: 0 auto auto 0;
+  width: var(--surveyr-image-width, 100%);
+  height: var(--surveyr-viewport, 100dvh);
+  margin-left: var(--surveyr-image-left, 0%);
+}
+
+.sd-root-modern__wrapper--has-image > form {
+  box-sizing: border-box;
+  position: relative;
+  margin-top: calc(-1 * var(--surveyr-viewport, 100dvh));
+  min-height: var(--surveyr-viewport, 100dvh);
+  padding-left: var(--surveyr-content-left, 0px);
+  padding-right: var(--surveyr-content-right, 0px);
+}
+
+@container surveyr-form (max-width: 767px) {
+  .sd-root-modern__wrapper--has-image > .sd-root_background-image {
+    position: var(--surveyr-band-position, sticky);
+    width: 100%;
+    margin-left: 0;
+    height: var(--surveyr-image-band, var(--surveyr-viewport, 100dvh));
+  }
+
+  .sd-root-modern__wrapper--has-image > form {
+    padding-left: 0;
+    padding-right: 0;
+    margin-top: var(--surveyr-band-pull, calc(-1 * var(--surveyr-viewport, 100dvh)));
+    min-height: var(--surveyr-band-min-height, var(--surveyr-viewport, 100dvh));
+  }
+}
+
+/*
+ * The Editorial style (theme.js; the root is marked by decorateSurvey): each question opens with a small uppercase
+ * count ("Question 1 / 4"), then its title large in a serif (--surveyr-display-font) and its description quiet under
+ * it, the whole screen centred with one solid button. Its own numbers give way to the count. On devices with a keyboard a hint sits by the button, as Enter in a
+ * single-line answer goes on.
+ */
+.sd-root-modern.surveyr-style-editorial {
+  /* SurveyJS draws a question title's text in these */
+  --sjs-font-questiontitle-family: var(--surveyr-display-font, Georgia, serif);
+  --sjs-font-questiontitle-size: clamp(1.75rem, 1.1rem + 2.6vw, 3.5rem);
+  --sjs-font-questiontitle-weight: 400;
+}
+
+.sd-root-modern.surveyr-style-editorial .sd-question__title span {
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+
+/* the question and its button sit in the middle of the screen, as on a slide */
+.sd-root-modern.surveyr-style-editorial .sd-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: min(70vh, 720px);
+}
+
+/* SurveyJS sizes the buttons like question titles; here they keep the body size */
+.sd-root-modern.surveyr-style-editorial .sd-body__navigation .sd-btn {
+  height: auto;
+  min-height: 0;
+  padding: calc(1.75 * var(--sjs-base-unit, var(--base-unit, 8px))) calc(3 * var(--sjs-base-unit, var(--base-unit, 8px)));
+  font-size: var(--sjs-font-size, 16px);
+  font-weight: 600;
+  line-height: calc(1.5 * var(--sjs-font-size, 16px));
+}
+
+/* Next is as solid as Submit: one button to press on each screen */
+.sd-root-modern.surveyr-style-editorial .sd-body__navigation .sd-btn.sd-navigation__next-btn {
+  background-color: var(--sjs-primary-backcolor, var(--primary, #19b394));
+  color: var(--sjs-primary-forecolor, var(--primary-foreground, #fff));
+}
+
+.sd-root-modern.surveyr-style-editorial .sd-body__navigation .sd-btn.sd-navigation__next-btn:hover {
+  background-color: var(--sjs-primary-backcolor-dark, rgb(20, 164, 139));
+  color: var(--sjs-primary-forecolor, var(--primary-foreground, #fff));
+}
+
+.sd-root-modern.surveyr-style-editorial .sd-element__num {
+  display: none;
+}
+
+.sd-root-modern.surveyr-style-editorial [data-surveyr-count]::before {
+  content: attr(data-surveyr-count);
+  display: block;
+  margin-bottom: calc(2 * var(--sjs-base-unit, var(--base-unit, 8px)));
+  font-family: var(--sjs-font-family, inherit);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sjs-general-forecolor, rgba(0, 0, 0, 0.91));
+}
+
+/* a question inside a panel or dynamic panel is part of its parent's screen: no count of its own */
+.sd-root-modern.surveyr-style-editorial :is(.sd-panel, .sd-question--paneldynamic) [data-surveyr-count]::before {
+  content: none;
+}
+
+.sd-root-modern.surveyr-style-editorial .sd-element__header .sd-description {
+  margin-top: calc(1.5 * var(--sjs-base-unit, var(--base-unit, 8px)));
+  font-size: 15px;
+  color: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+}
+
+.sd-root-modern.surveyr-style-editorial .sd-question__header--location-top {
+  padding-bottom: calc(3 * var(--sjs-base-unit, var(--base-unit, 8px)));
+}
+
+.sd-root-modern.surveyr-style-editorial .sd-footer::after {
+  content: var(--surveyr-enter-hint, none);
+  align-self: center;
+  margin-inline-start: calc(2 * var(--sjs-base-unit, var(--base-unit, 8px)));
+  font-size: 14px;
+  color: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+}
+
+@media (pointer: coarse) {
+  .sd-root-modern.surveyr-style-editorial .sd-footer::after {
+    content: none;
+  }
 }

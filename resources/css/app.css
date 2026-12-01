@@ -295,6 +295,11 @@
   html {
     @apply scroll-pt-16 accent-pc-brand;
   }
+  /* A form's logo keeps the height SurveyJS gives it (its height attribute, from the logo height setting); the reset's
+     img { height: auto } would otherwise draw it at the image's own size. */
+  img.sd-logo__image {
+    height: revert-layer;
+  }
   body {
     @apply m-0 bg-pc-bg text-pc-text font-pc-sans text-sm leading-[1.45] antialiased;
   }
@@ -784,6 +789,55 @@
   }
   .pc-builder > * {
     @apply h-full;
+  }
+  /* The Designer's header (pages/builder.js designerHeader): hidden while the title isn't shown; with the advanced
+     header, a three-column grid placing the logo and the title (description under it) where the theme puts them, at
+     its height and on its background. Two rows per vertical position, the logo's over the title's, so they stack when
+     they share a cell and an empty row takes no room. As in SurveyJS's header, the title may run past its third. !important: SurveyJS's styles sit outside the layers. */
+  .pc-builder[data-header-hidden] .svc-designer-header {
+    display: none !important;
+  }
+  .pc-builder[data-header="advanced"] .svc-designer-header .svc-surface-header {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(6, auto) !important;
+    align-content: space-between !important;
+    /* SurveyJS's header spacing: 40px in from the edges (none at the bottom), 48px between the columns */
+    padding: 40px 40px 0 !important;
+    column-gap: 48px !important;
+    min-height: var(--pc-header-height, auto) !important;
+    position: relative !important;
+    isolation: isolate !important;
+    background-color: var(--pc-header-background, transparent) !important;
+  }
+  /* the header image on a layer of its own, so its opacity fades only the image, over the header's colour */
+  .pc-builder[data-header="advanced"] .svc-designer-header .svc-surface-header::before {
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background-image: var(--pc-header-image, none) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    opacity: var(--pc-header-image-opacity, 1) !important;
+  }
+  .pc-builder[data-header="advanced"] .svc-designer-header .svc-logo-image {
+    grid-column: var(--pc-header-logo-column, 1) !important;
+    grid-row: var(--pc-header-logo-row, 1) !important;
+    justify-self: var(--pc-header-logo-justify, start) !important;
+  }
+  .pc-builder[data-header="advanced"] .svc-designer-header .sd-header__text {
+    grid-column: var(--pc-header-title-column, 1) !important;
+    grid-row: var(--pc-header-title-row, 6) !important;
+    text-align: var(--pc-header-title-align, left) !important;
+    justify-self: var(--pc-header-title-justify, start) !important;
+    width: max-content !important;
+    max-width: calc(200% + 48px) !important;
+  }
+  /* the Designer draws the title (and description) as a flex row of its editor, which text-align doesn't move */
+  .pc-builder[data-header="advanced"] .svc-designer-header .sd-header__text :is(.sd-title, .sd-description) {
+    justify-content: var(--pc-header-title-justify, start) !important;
   }
   /* SurveyJS's scroll areas (sv-scroll: the Creator's canvas, toolbox and settings) pair a scroller with a bar of their
      own and keep the two in step both ways. Smooth scrolling animated each of those syncs, so they undid each other and
@@ -1859,6 +1913,28 @@
   .pc-public-form > .sd-root-modern {
     @apply min-h-dvh;
   }
+  /* SurveyJS sizes its layers (and the background image, drawn on the innermost) with height: 100%, which a root that
+     only has a min-height doesn't pass down; each layer grows to the root instead, so a short form's background still
+     fills the screen. !important: SurveyJS's styles sit outside the layers. */
+  .pc-public-form > .sd-root-modern {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .pc-public-form > .sd-root-modern > .sv-scroll__wrapper,
+  .pc-public-form .sd-root-modern__wrapper {
+    flex: 1 0 auto !important;
+  }
+  .pc-public-form .sv-scroll__container {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 0 auto !important;
+  }
+  /* the page scrolls, not SurveyJS's layers: left as scroll containers (overflow: auto) that never scroll, they'd keep
+     the pinned background image (theme.css) from sticking to the screen */
+  .pc-public-form > .sd-root-modern,
+  .pc-public-form .sv-scroll__scroller {
+    overflow: visible !important;
+  }
   .pc-public-clear,
   .pc-public-clear body {
     @apply bg-transparent;
@@ -1872,6 +1948,38 @@
   }
   .pc-public-notice-title {
     @apply m-0 text-base font-semibold text-pc-ink;
+  }
+  /* The access code step (public/forms/partials/unlock): over the form's own background image when it has one,
+     dimmed so the card reads; the form's logo, title and description head the card. */
+  .pc-unlock {
+    @apply relative isolate;
+  }
+  .pc-unlock[style*="--pc-unlock-image"]::before {
+    content: "";
+    @apply absolute inset-0 -z-10 bg-cover bg-center;
+    background-image: linear-gradient(rgb(15 17 26 / 0.55), rgb(15 17 26 / 0.55)), var(--pc-unlock-image);
+  }
+  .pc-unlock-card {
+    @apply flex w-full max-w-[400px] flex-col gap-6 rounded-pc-card border border-pc-border-soft bg-pc-surface p-8 text-[13px]
+      text-pc-text-2 shadow-pc-overlay max-sm:p-6;
+  }
+  .pc-unlock-head {
+    @apply flex flex-col items-center gap-2 text-center;
+  }
+  .pc-unlock-logo {
+    @apply mb-2 max-h-14 w-auto max-w-[180px] object-contain;
+  }
+  .pc-unlock-title {
+    @apply m-0 text-lg leading-snug font-semibold text-pc-ink;
+  }
+  .pc-unlock-description {
+    @apply m-0 line-clamp-3 text-pc-muted;
+  }
+  .pc-unlock-form {
+    @apply flex flex-col gap-4 border-t border-pc-border-soft pt-6;
+  }
+  .pc-unlock-help {
+    @apply m-0 text-center text-xs text-pc-muted;
   }
 
   /* ================= Forms ================= */
