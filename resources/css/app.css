@@ -1795,6 +1795,10 @@
   .pc-page-head .pc-btn-badge {
     @apply max-sm:absolute max-sm:-end-1.5 max-sm:-top-1.5 max-sm:ring-2 max-sm:ring-pc-sheet;
   }
+  /* on an icon-only button there's no room beside the icon, so the count always rides the corner */
+  .pc-btn-icon .pc-btn-badge {
+    @apply absolute -end-1.5 -top-1.5 ring-2 ring-pc-sheet;
+  }
   .pc-list-card {
     @apply flex min-h-0 flex-col;
   }
