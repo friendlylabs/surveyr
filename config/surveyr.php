@@ -20,6 +20,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Demo
+    |--------------------------------------------------------------------------
+    |
+    | A public demo install: the admin settings can be looked at but not saved
+    | or tested (App\Http\Middleware\PreventChangesInDemo), so a visitor can't
+    | change how the install sends mail, stores files or connects to services.
+    |
+    */
+
+    'demo' => (bool) env('SURVEYR_DEMO', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | SurveyJS
     |--------------------------------------------------------------------------
     |

@@ -42,6 +42,13 @@
         </div>
     </div>
 
+    {{-- a demo install (SURVEYR_DEMO): pinned to the foot of the page, below however long the open group runs --}}
+    @if (config('surveyr.demo'))
+        <div class="sticky bottom-0 mt-auto bg-pc-sheet pt-6">
+            <div class="pc-alert pc-alert-warning" role="status">{{ __('This is a demo: settings can be looked at but not saved.') }}</div>
+        </div>
+    @endif
+
     {{-- the groups on a narrow screen: the same search and list; picking one opens it (the side list's tab) and closes the sheet --}}
     <x-dialog.offcanvas id="settingsGroups" :title="__('Settings')" class="pc-offcanvas-bottom" :footer="false">
         <div class="pc-input-group w-full" role="search">

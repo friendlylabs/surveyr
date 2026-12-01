@@ -33,6 +33,6 @@
         </div>
     </div>
     <footer class="pc-settings-foot">
-        <button type="submit" class="pc-btn pc-btn-primary">{{ __('Save limits') }}</button>
+        <button type="submit" class="pc-btn pc-btn-primary" @disabled(config('surveyr.demo'))>{{ __('Save limits') }}</button>
     </footer>
 </form>
