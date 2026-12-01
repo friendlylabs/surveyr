@@ -32,8 +32,10 @@ report on the responses, all in one place you host yourself.
 
 You may find the demo at [https://demo.getsurveyr.com](https://demo.getsurveyr.com)
 
-user: demo@getsurveyr.com
-pass: password
+- user: demo@getsurveyr.com
+- pass: password
+
+For advanced features i.e copilot, object storage you may need to setup up your own instance.
 
 ### Offline collection
 
