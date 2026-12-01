@@ -256,6 +256,29 @@ class ReportsTest extends TestCase
         $this->assertNull(json_decode($this->configOf($page->getContent()), true)['dataUrl']);
     }
 
+    public function test_the_public_link_lists_its_sections(): void
+    {
+        Report::factory()->by($this->owner)->on($this->form)->sections([
+            ['title' => 'Summary', 'body' => 'Some text.'],
+            ['title' => '', 'body' => 'An untitled section.'],
+        ])->published()->create(['share_key' => 'abcdef0123456789abcd']);
+
+        $this->get(route('public.reports.show', 'abcdef0123456789abcd'))
+            ->assertOk()
+            ->assertSee('data-report-contents', false)
+            ->assertSeeInOrder(['Summary', 'Section 2']);
+    }
+
+    public function test_a_public_link_with_one_section_has_no_contents(): void
+    {
+        Report::factory()->by($this->owner)->on($this->form)->sections([['title' => 'Summary', 'body' => 'Some text.']])
+            ->published()->create(['share_key' => 'abcdef0123456789abcd']);
+
+        $this->get(route('public.reports.show', 'abcdef0123456789abcd'))
+            ->assertOk()
+            ->assertDontSee('data-report-contents', false);
+    }
+
     public function test_the_public_link_counts_in_the_reports_workspace_whoever_is_signed_in(): void
     {
         $this->respond(['source' => 'bh']);

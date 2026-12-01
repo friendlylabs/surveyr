@@ -1,6 +1,6 @@
 {{--
     A report as readers see it (ReportsController@show): what's published, its charts over each form's filtered
-    responses and its text's live numbers (SurveyQL, resources/js/reports/index.js). Print lays the charts out two across.
+    responses and its text's live numbers (SurveyQL, resources/js/reports/index.js). Download makes it a PDF of 16:9 pages.
     Its editors open the editor or share it from here. As the editor's preview (ReportEditorController@preview,
     $previewing) it shows the draft instead, with the way back to the editor.
 --}}
@@ -20,8 +20,8 @@
     <x-slot:header>
         <div class="ms-auto flex items-center gap-2" data-viz-print-hide>
             @if ($document)
-                <button type="button" @class(['pc-btn', 'pc-btn-secondary pc-btn-icon' => $canEdit, 'pc-btn-primary' => ! $canEdit]) data-report-print aria-label="{{ __('Print') }}" data-pc-tooltip="{{ __('Print') }}">
-                    <i class="fa-regular fa-print" aria-hidden="true"></i>@unless ($canEdit)<span class="pc-btn-label">{{ __('Print') }}</span>@endunless
+                <button type="button" @class(['pc-btn', 'pc-btn-secondary pc-btn-icon' => $canEdit, 'pc-btn-primary' => ! $canEdit]) data-report-pdf aria-label="{{ __('Download') }}" data-pc-tooltip="{{ __('Download') }}">
+                    <i class="fa-regular fa-file-pdf" aria-hidden="true"></i>@unless ($canEdit)<span class="pc-btn-label">{{ __('Download') }}</span>@endunless
                 </button>
             @endif
             @if ($canEdit && ! $previewing)

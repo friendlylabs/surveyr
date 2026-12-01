@@ -1,9 +1,8 @@
 /**
  * A report (app/reports: the editor, the reading page, the public link), bundled with the analytics engine
  * (resources/js/libs/surveyr_analytics) and the app's charts (charts/index.js): draws every card from #reportConfig, two across (one on a
- * narrow screen; app.css .pc-report-charts), redrawn when a resize changes their width. Printing (the Print button, or
- * the browser's own) puts each section's cards in rows of two and draws every chart at half the printed page's width
- * first, then puts them back, as Visualize does.
+ * narrow screen; app.css .pc-report-charts), redrawn when a resize changes their width. Download ([data-report-pdf])
+ * loads reports/pdf and makes the report a PDF of 16:9 pages from what the page shows.
  *
  * Live numbers: with a data url (members' pages whose text asks something), each form's filtered responses are
  * fetched and SurveyQL (public/assets/js/vendor/surveyql, loaded after survey-core, which it needs on window.Survey)
@@ -18,12 +17,6 @@ import { chartForms } from "../charts/form.js";
 import { downloadCard, paintCard } from "../charts/cards.js";
 import { studio } from "./studio.js";
 import { createAnalytics } from "../libs/surveyr_analytics/src/index.js";
-
-/**
- * A chart's width on paper: half an A4 page's content (186mm ≈ 703px, app.css @page, less the 16px between the two
- * cards of a row) less the card's padding and border (visualize/index.js's own).
- */
-const PRINT_CHART_WIDTH = Math.floor((703 - 16) / 2) - 2 * 20 - 2;
 
 /** Sets the page up; does nothing without #reportConfig. */
 function report() {
@@ -73,43 +66,32 @@ function report() {
       downloadCard(analytics, card);
       return;
     }
-    if (event.target.closest("[data-report-print]")) {
-      // laid out and drawn for paper first, then printed once the charts have painted
-      printLayout();
-      requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
-    }
+    const pdfButton = event.target.closest("[data-report-pdf]");
+    if (pdfButton && !pdfButton.disabled) exportPdf(pdfButton);
   });
 
-  // --- print ---------------------------------------------------------------------------------------------------
+  // --- PDF -------------------------------------------------------------------------------------------------------
 
-  let printing = false;
-
-  /** Each section's cards in rows of two, every chart drawn at the print width. */
-  function printLayout() {
-    if (printing) return;
-    printing = true;
-    document.querySelectorAll("[data-report] .pc-report-charts").forEach((grid) => {
-      const shown = [...grid.querySelectorAll(":scope > [data-viz-card]")];
-      for (let index = 0; index < shown.length; index += 2) {
-        const row = document.createElement("div");
-        row.className = "pc-viz-print-row";
-        row.append(...shown.slice(index, index + 2));
-        grid.append(row);
-      }
-    });
-    cards.forEach((card) => paintCard(analytics, card, PRINT_CHART_WIDTH));
+  /** Builds and downloads the PDF, the button busy meanwhile. */
+  async function exportPdf(button) {
+    const label = button.innerHTML;
+    button.style.minWidth = `${button.offsetWidth}px`;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.innerHTML = '<span class="pc-spinner" aria-hidden="true"></span>';
+    try {
+      const pdf = await import("./pdf/index.js");
+      await pdf.exportPdf({ analytics, root: document.querySelector("[data-report]"), meta: config.pdf });
+    } catch (error) {
+      console.error("PDF", error);
+      window.toast?.error({ message: config.pdf.strings.failed });
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      button.style.minWidth = "";
+      button.innerHTML = label;
+    }
   }
-
-  /** Back to the screen's grid, every chart redrawn at its width. */
-  function screenLayout() {
-    if (!printing) return;
-    printing = false;
-    document.querySelectorAll("[data-report] .pc-viz-print-row").forEach((row) => row.replaceWith(...row.children));
-    paintAll();
-  }
-
-  window.addEventListener("beforeprint", printLayout);
-  window.addEventListener("afterprint", screenLayout);
 
   // a card whose width changes (a resize, a pane folded away in the studio) is redrawn at its new width
   const widths = new Map();
@@ -122,7 +104,6 @@ function report() {
     });
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      if (printing) return;
       cards.filter((card) => card.dataset.reportRedraw).forEach((card) => {
         delete card.dataset.reportRedraw;
         paintCard(analytics, card);
@@ -282,10 +263,52 @@ function report() {
     navigator.clipboard?.writeText(button.dataset.reportCopy).then(() => window.toast?.success({ message: config.strings.copied }));
   });
 
+  contents();
+
   // drawn once the cards have their width; redrawn when it changes
   const start = () => mount(config.summaries);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
+}
+
+/**
+ * The public link's contents ([data-report-contents]): marks the section being read (the last one whose top has
+ * passed the top of the window; the last one at the bottom of the page) and, in the strip a narrow screen shows, keeps
+ * its link in view.
+ */
+function contents() {
+  const nav = document.querySelector("[data-report-contents]");
+  if (!nav) return;
+
+  const links = [...nav.querySelectorAll("[data-report-contents-link]")];
+  const sections = links.map((link) => document.getElementById(link.dataset.reportContentsLink)).filter(Boolean);
+  const list = nav.querySelector("ol");
+  let current = null;
+  let queued = false;
+
+  const mark = () => {
+    queued = false;
+    const offset = nav.getBoundingClientRect().bottom > 0 && getComputedStyle(nav).top === "0px" ? nav.offsetHeight + 24 : 96;
+    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    const reading = atBottom ? sections.at(-1) : sections.filter((section) => section.getBoundingClientRect().top <= offset).at(-1) ?? sections[0];
+    if (!reading || reading === current) return;
+    current = reading;
+    links.forEach((link) => link.setAttribute("aria-current", String(link.dataset.reportContentsLink === reading.id)));
+    // the strip scrolls sideways to the current link; the rail is a column and never needs to
+    const link = links.find((each) => each.dataset.reportContentsLink === reading.id);
+    if (link && list.scrollWidth > list.clientWidth) {
+      list.scrollTo({ left: link.offsetLeft - list.offsetLeft - 16, behavior: "smooth" });
+    }
+  };
+  const queue = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(mark);
+  };
+
+  window.addEventListener("scroll", queue, { passive: true });
+  window.addEventListener("resize", queue);
+  mark();
 }
 
 report();

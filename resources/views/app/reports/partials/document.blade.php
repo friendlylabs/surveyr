@@ -4,7 +4,8 @@
     state in the middle of the page): a title, the text, and the charts (one beside the text, more two
     across under it; on paper too). `query:{…}` tokens become a [data-report-query] span: resources/js/reports/index.js
     answers them with SurveyQL, or, with $answers given (the public link), they show the answers saved at publishing.
-    $report, $document, $summaries (by chart id), $forms (by hash), $answers (null or [query => text]), $showTitle.
+    $report, $document, $summaries (by chart id), $forms (by hash), $answers (null or [query => text]), $showTitle, $numbered (each heading
+    with its number, matching the public link's contents).
 --}}
 @php
     $scope = $forms->map(fn ($form) => App\Support\SubmissionFilters::describe(App\Support\Reports\ReportData::filters($form), App\Support\Reports\ReportData::fields($form)))->filter();
@@ -45,7 +46,7 @@
         </div>
     @endif
 
-    @foreach ($shown as $section)
+    @foreach ($shown as $index => $section)
         @php
             $paragraphs = App\Support\Reports\Document::paragraphs($section['body']);
             $split = count($section['charts']) === 1 && $paragraphs;
@@ -53,6 +54,7 @@
         <section class="pc-report-section" id="section-{{ $section['id'] }}" @if ($section['title'] !== '') aria-labelledby="sectionTitle-{{ $section['id'] }}" @endif>
             @if ($section['title'] !== '')
                 <div class="pc-report-section-head">
+                    @if ($numbered ?? false)<span class="pc-report-number" aria-hidden="true">{{ $index + 1 }}</span>@endif
                     <h2 id="sectionTitle-{{ $section['id'] }}" class="pc-report-heading">{{ $section['title'] }}</h2>
                 </div>
             @endif
