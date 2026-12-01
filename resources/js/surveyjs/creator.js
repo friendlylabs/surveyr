@@ -7,9 +7,12 @@
  * A page's own dialog in the Creator's look: settings.showDialog() with a survey dressed by propertyGridCss.
  */
 import "./license.js";
-import { Model, settings, addIconsToThemeSet } from "survey-core";
+// every language SurveyJS knows, so the Translation tab can add any of them (the form library loads only the one picked)
+import "survey-core/i18n";
+import { Model, settings, addIconsToThemeSet, Serializer, JsonObject } from "survey-core";
 import { microphoneIcon } from "./microphone.js";
 import { geolocationIcon } from "./geolocation/index.js";
+import "./date.js";
 import { SurveyCreator, renderSurveyCreator } from "survey-creator-js";
 import { QuestionToolbox, editorLocalization, propertyGridCss, setSurveyJSONForPropertyGrid } from "survey-creator-core";
 import { t } from "./translate.js";

@@ -4,6 +4,8 @@
  * redirect (navigateToUrl, set under Settings › Submission) is followed only once the response is stored.
  * Files go to private storage as they're picked (FormsController@upload): the answer keeps "upload:{hash}", and the
  * preview comes from the short-lived link the upload returned. Signatures are uploaded the same way.
+ * A translated form opens in the respondent's language and has a picker at the top corner (resources/js/surveyjs/
+ * languages.js).
  */
 (function () {
   const host = document.getElementById("publicForm");
@@ -13,6 +15,8 @@
   const config = JSON.parse(configEl.textContent);
   const survey = new surveyjs.Model(config.content);
   survey.applyTheme(surveyjs.buildTheme(config.theme));
+  // the style's mark, question count and Enter to go on (resources/js/surveyjs/theme.js)
+  surveyjs.decorateSurvey(survey, config.theme, { question: pc.t("Question"), enter: pc.t("or press Enter ↵") });
 
   // a panelless form is clear so the page embedding it shows through; on a page of its own it paints the page in its
   // theme's colour instead, so it never sits on a background its theme didn't choose
@@ -86,5 +90,21 @@
     }
   });
 
-  surveyjs.renderSurvey(survey, host);
+  // a translated form opens in the respondent's language (?lang=, their browser's, the form's own) and can be switched
+  // with the picker; it's drawn once that language's texts are loaded, and the response records it (meta.locale)
+  const languages = surveyjs.formLanguages(survey);
+  const picker = document.querySelector("[data-form-language]");
+  const select = picker?.querySelector("[data-form-language-select]");
+  const first = surveyjs.firstLanguage(survey, languages);
+  if (picker && languages.length > 1) {
+    select.replaceChildren(...languages.map(({ code, name }) => new Option(name, code, code === first, code === first)));
+    select.addEventListener("change", async () => {
+      await surveyjs.useLanguage(survey, select.value);
+      const url = new URL(location.href);
+      url.searchParams.set("lang", select.value);
+      history.replaceState(history.state, "", url);
+    });
+    picker.hidden = false;
+  }
+  surveyjs.useLanguage(survey, first).finally(() => surveyjs.renderSurvey(survey, host));
 })();

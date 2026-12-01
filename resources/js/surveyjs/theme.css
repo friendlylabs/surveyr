@@ -28,6 +28,62 @@
 .sd-root-modern .sd-item--readonly.sd-item--readonly .sd-item__decorator {
   box-shadow: var(--surveyr-decorator-shadow, none);
 }
+
+/*
+ * Date and time answers (date.js) use the app's picker; its field takes the form theme's look so it sits with the
+ * other inputs: the editor fill, inset border, corners, font and text colour. Its pop-up keeps the app's own look.
+ */
+.sd-root-modern .surveyr-date .pc-date-trigger {
+  height: auto;
+  min-height: calc(6 * var(--sjs-base-unit, var(--base-unit, 8px)));
+  padding: calc(1.5 * var(--sjs-base-unit, var(--base-unit, 8px))) calc(5 * var(--sjs-base-unit, var(--base-unit, 8px)))
+    calc(1.5 * var(--sjs-base-unit, var(--base-unit, 8px))) calc(2 * var(--sjs-base-unit, var(--base-unit, 8px)));
+  border: 0;
+  border-radius: var(--sjs-editorpanel-cornerRadius, var(--sjs-corner-radius, 4px));
+  background-color: var(--sjs-editorpanel-backcolor, var(--sjs-editor-background, var(--sjs-general-backcolor-dim-light, #f9f9f9)));
+  box-shadow: var(--sjs-shadow-inner, inset 0px 1px 2px 0px rgba(0, 0, 0, 0.15));
+  color: var(--sjs-general-forecolor, rgba(0, 0, 0, 0.91));
+  font-family: var(--sjs-font-family, var(--font-family, inherit));
+  font-size: var(--sjs-font-size, 16px);
+}
+
+.sd-root-modern .surveyr-date .pc-date-trigger:focus-visible,
+.sd-root-modern .surveyr-date .pc-date-trigger[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--sjs-primary-backcolor, var(--primary, #19b394));
+}
+
+.sd-root-modern .surveyr-date :is(.pc-date-icon, .pc-date-placeholder, .pc-date-clear) {
+  color: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+}
+
+/* an answer with an error looks like SurveyJS's other inputs with one: a light red fill */
+.sd-root-modern .surveyr-date:has(> input[aria-invalid="true"]) .pc-date-trigger {
+  background-color: var(--sjs-special-red-light, rgba(230, 10, 62, 0.1));
+}
+
+/*
+ * The picker's colours, its pop-up's included, follow the form theme rather than the app: inside a form the app tokens
+ * it's drawn with point at the theme's SurveyJS variables, so a dark form gets a dark picker, a light one a light
+ * picker, each in the form's own accent.
+ */
+.sd-root-modern .surveyr-date {
+  --color-pc-surface: var(--sjs-general-backcolor, #ffffff);
+  --color-pc-surface-alt: var(--sjs-general-backcolor-dim, #f3f3f3);
+  --color-pc-surface-soft: var(--sjs-general-backcolor-dark, rgba(0, 0, 0, 0.05));
+  --color-pc-text: var(--sjs-general-forecolor, rgba(0, 0, 0, 0.91));
+  --color-pc-text-2: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+  --color-pc-muted: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+  --color-pc-muted-2: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+  --color-pc-muted-3: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+  --color-pc-border: var(--sjs-border-default, rgba(0, 0, 0, 0.16));
+  --color-pc-border-soft: var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+  --color-pc-track: var(--sjs-border-light, rgba(0, 0, 0, 0.09));
+  --color-pc-brand: var(--sjs-primary-backcolor, #19b394);
+  --color-pc-brand-ink: var(--sjs-primary-backcolor, #19b394);
+  --color-pc-brand-soft: var(--sjs-primary-backcolor-light, rgba(25, 179, 148, 0.1));
+  --color-pc-on-brand: var(--sjs-primary-forecolor, #ffffff);
+}
+
 /*
  * The background image stays put while the questions scroll: the image layer is pinned (sticky) at the top of whatever
  * scrolls the form, one screen tall (--surveyr-viewport, measured by decorateSurvey in theme.js; a screen without it),

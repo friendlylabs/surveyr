@@ -39,7 +39,9 @@ class PublicFormTest extends TestCase
 
         $this->get(route('public.forms.show', $form))->assertOk()
             ->assertSee('publicFormConfig', false)
-            ->assertSee(json_encode(route('public.forms.submit', $form)), false);
+            ->assertSee(json_encode(route('public.forms.submit', $form)), false)
+            // the language picker, filled and shown by the page script when the form is translated
+            ->assertSee('data-form-language hidden', false);
         $this->assertStringContainsString("/form/{$form->hash}", route('public.forms.show', $form));
     }
 

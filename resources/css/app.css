@@ -1910,6 +1910,19 @@
   .pc-public-form {
     @apply min-h-dvh;
   }
+  /* a translated form's language picker (pages/public-form.js), floating at the top corner over the form */
+  .pc-public-language {
+    @apply fixed top-3 end-3 z-50 flex items-center gap-1.5 rounded border border-pc-border bg-pc-sheet/95 ps-2.5 text-sm text-pc-text-2 shadow-sm;
+  }
+  .pc-public-language[hidden] {
+    @apply hidden;
+  }
+  .pc-public-language select {
+    @apply h-8 cursor-pointer appearance-auto border-0 bg-transparent pe-2 text-pc-ink outline-none;
+  }
+  .pc-public-language:focus-within {
+    @apply ring-2 ring-pc-brand/40;
+  }
   .pc-public-form > .sd-root-modern {
     @apply min-h-dvh;
   }
