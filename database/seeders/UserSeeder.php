@@ -24,16 +24,9 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        Role::insert([
-            [
-                'name' => 'admin',
-                'description' => 'Full access, including user management',
-            ],
-            [
-                'name' => Registration::defaultRole(),
-                'description' => 'Signs in and uses the app; the role self-registered accounts get',
-            ],
-        ]);
+        // one at a time through the model, not a bulk insert, so each gets its hash (HasHash)
+        Role::create(['name' => 'admin', 'description' => 'Full access, including user management']);
+        Role::create(['name' => Registration::defaultRole(), 'description' => 'Signs in and uses the app; the role self-registered accounts get']);
 
         // the admin owns the workspace (with one workspace, the one everyone joins)
         Workspaces::provision(User::factory()->admin()->create([
