@@ -31,3 +31,6 @@ boost.json
 
 /libs/
 /vendor/
+# demo data (php artisan demo:install)
+/app/Console/Commands/InstallDemo.php
+/database/seeders/DemoSeeder.php
