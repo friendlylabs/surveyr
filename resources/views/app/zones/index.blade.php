@@ -48,10 +48,13 @@
                 <td class="pc-col-hide">
                     <div class="flex items-center gap-2">
                         @if ($zone->user)<x-avatar :user="$zone->user" size="sm" />@endif
-                        <span class="text-[13px] text-pc-text-2">{{ $zone->user?->name ?? '—' }}</span>
-                        @if ($zone->editors->isNotEmpty())
-                            <span class="text-xs text-pc-muted">{{ trans_choice('+ :count editor|+ :count editors', $zone->editors->count()) }}</span>
-                        @endif
+                        {{-- the owner, and under the name how many others can edit --}}
+                        <div class="min-w-0">
+                            <span class="block whitespace-nowrap text-[13px] text-pc-text-2">{{ $zone->user?->name ?? '—' }}</span>
+                            @if ($zone->editors->isNotEmpty())
+                                <span class="block text-xs text-pc-muted">{{ trans_choice('+:count other|+:count others', $zone->editors->count()) }}</span>
+                            @endif
+                        </div>
                     </div>
                 </td>
                 {{-- when it was made, and under it when it last changed --}}
