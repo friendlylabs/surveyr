@@ -2209,6 +2209,22 @@
     bottom: auto !important;
     transform: translateY(-50%);
   }
+  /* a donut's legend item (surveyr_analytics donutLegend): the label cut short with an ellipsis, its figures whole */
+  .pc-chart .apexcharts-legend-series:has(.pc-legend-label) {
+    @apply flex max-w-full min-w-0 items-center;
+  }
+  .pc-chart .apexcharts-legend-series:has(.pc-legend-label) .apexcharts-legend-marker {
+    @apply flex-none;
+  }
+  .pc-chart .apexcharts-legend-text:has(.pc-legend-label) {
+    @apply flex min-w-0;
+  }
+  .pc-legend-label {
+    @apply min-w-0 truncate;
+  }
+  .pc-legend-figures {
+    @apply flex-none whitespace-nowrap;
+  }
   .pc-mono {
     @apply font-pc-mono tabular-nums;
   }

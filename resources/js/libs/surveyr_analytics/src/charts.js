@@ -29,6 +29,22 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
 
+/**
+ * A donut's legend: beside it, taking 2/5 of the width (more when the donut is already as tall as it can be), so the donut
+ * gets at least 3/5; below it when the card is too narrow for both. Each item is its label, cut short with an ellipsis
+ * when long (app.css .pc-legend-label; the full label on hover), then its figures, always whole. Without the width,
+ * beside it on wide screens.
+ */
+function donutLegend(width, height, figures) {
+  const formatter = (label, { seriesIndex }) =>
+    `<span class="pc-legend-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span><span class="pc-legend-figures">&nbsp;— ${escapeHtml(figures(seriesIndex))}</span>`;
+  const legend = { show: true, fontSize: "13px", formatter };
+  if (!width) return { legend: { ...legend, position: "right" }, responsive: [{ breakpoint: 560, options: { legend: { position: "bottom" } } }] };
+  if (width < 300) return { legend: { ...legend, position: "bottom" } };
+  // the donut is drawn about 4/5 of the chart's height across (ApexCharts' padding), so past that the legend has the rest
+  return { legend: { ...legend, position: "right", width: Math.round(Math.max(width * 0.4, width - height * 0.8)) } };
+}
+
 /** Bars and columns: one colour, the special rows muted. */
 function rowColours(rows) {
   return rows.map((row) => (row.special ? MUTED : PALETTE[0]));
@@ -141,19 +157,19 @@ function foldPastPalette(rows, label) {
 }
 
 /** A donut, the legend naming every slice with its count and share. */
-function donut(summary, { locale, strings }) {
+function donut(summary, { locale, strings, width }) {
   const rows = foldPastPalette((summary.categories || []).filter((row) => row.count > 0), strings.otherValues);
+  const height = summary.heights?.donut || 260;
   return {
     ...base(summary, "donut", 260),
-    chart: { type: "donut", height: summary.heights?.donut || 260, animations: { enabled: false } },
+    chart: { type: "donut", height, animations: { enabled: false } },
     series: rows.map((row) => row.count),
     labels: rows.map((row) => row.label),
     colors: rows.map((row, index) => (row.special ? MUTED : PALETTE[index])),
-    legend: { show: true, position: "right", fontSize: "13px", formatter: (label, { seriesIndex }) => `${escapeHtml(label)} — ${escapeHtml(countAndShare(rows[seriesIndex], locale))}` },
+    ...donutLegend(width, height, (index) => countAndShare(rows[index], locale)),
     dataLabels: { enabled: true, dropShadow: { enabled: false }, formatter: (value) => `${Math.round(value)}%` },
     stroke: { colors: ["--color-pc-surface"], width: 2 },
     plotOptions: { pie: { donut: { size: "62%", labels: { show: true, total: { show: true, label: strings.answered, formatter: () => formatNumber(summary.answered, locale) } } } } },
-    responsive: [{ breakpoint: 560, options: { legend: { position: "bottom" } } }],
   };
 }
 
@@ -230,7 +246,7 @@ function stacked(summary, { rtl }) {
  * in order (past 8, the muted colour); one series takes the first colour, and a donut folds groups past the palette
  * into one muted slice.
  */
-function grouped(summary, visual, { locale, rtl, strings }) {
+function grouped(summary, visual, { locale, rtl, strings, width }) {
   const groups = summary.groups || [];
   const heads = summary.series || [];
   if (!groups.length || !heads.length) return null;
@@ -255,7 +271,7 @@ function grouped(summary, visual, { locale, rtl, strings }) {
       series: values,
       labels: slices.map((slice) => slice.label),
       colors: slices.map((slice, index) => (slice.special ? MUTED : PALETTE[index])),
-      legend: { show: true, position: "right", fontSize: "13px", formatter: (label, { seriesIndex }) => `${escapeHtml(label)} — ${escapeHtml(number(values[seriesIndex]))}` },
+      ...donutLegend(width, height, (index) => number(values[index])),
       dataLabels: { enabled: true, dropShadow: { enabled: false }, formatter: (value) => `${Math.round(value)}%` },
       stroke: { colors: ["--color-pc-surface"], width: 2 },
       plotOptions: { pie: { donut: { size: "62%" } } },
