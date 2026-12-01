@@ -22,7 +22,10 @@
     Phones show only a row's essentials. Mark every other column on its <th> and <td>s:
       class="pc-col-more"   hidden below sm; tapping the row slides it open in a details row (app.js). For details a phone
                             user truly needs.
-      class="pc-col-hide"   hidden below sm, no details row: for columns that add nothing essential.
+      class="pc-col-hide"   hidden below lg, no details row: for columns that add nothing essential, so narrow windows
+                            and tablets fit the table without sideways scrolling.
+    And the essential column (its <th> and <td>s):
+      class="pc-col-main"   below lg it takes the room the others leave and its `truncate` text shortens to fit.
     filterable: false hides the search and filters, for when there is nothing to filter at all (no records yet, before
     any filter); a filter that matches nothing keeps them so it can be cleared.
     Bulk actions: a `bulk` slot adds a select-all checkbox to the head, and each row starts with <x-table.select>.

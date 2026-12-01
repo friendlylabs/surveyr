@@ -44,7 +44,7 @@
     </x-slot:bulk>
 
     <x-slot:head>
-        <th>{{ __('Form') }}</th>
+        <th class="pc-col-main">{{ __('Form') }}</th>
         @if ($showSpaces)<th class="pc-col-more">{{ __('Spaces') }}</th>@endif
         <th class="pc-col-hide">{{ __('Owner') }}</th>
         <th class="pc-col-more">{{ __('Status') }}</th>
@@ -69,7 +69,7 @@
         <tr>
             <x-table.select :value="$form->hash" :label="$form->title" :disabled="! auth()->user()->can('archive', $form)" :state="$form->isArchived() ? 'archived' : 'active'" />
             @php($canEdit = auth()->user()->can('update', $form))
-            <td>
+            <td class="pc-col-main">
                 {{-- a form opens on its overview, as in Surveyr --}}
                 <a href="{{ route('forms.show', $form) }}" class="flex items-center gap-3 text-pc-text no-underline hover:text-pc-ink">
                     <span class="pc-form-tile" aria-hidden="true">{{ mb_strtoupper(mb_substr($form->title, 0, 1)) }}</span>

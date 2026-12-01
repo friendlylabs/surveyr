@@ -3649,12 +3649,24 @@
   }
   /* Phones: <th>/<td class="pc-col-more"> columns step aside so the essentials fit without sideways scrolling; tapping
      the row (app.js) slides a details row open beneath it with those cells under their headings. pc-col-hide columns
-     are hidden too, with no details row. sm+ shows every column and never the details row. */
+     are hidden below lg, with no details row, so a narrow window or tablet fits the table without sideways scrolling
+     too. sm+ never shows the details row; lg+ shows every column. */
   .pc-table:has(:is(.pc-col-more, .pc-col-hide)) {
     @apply max-sm:min-w-0!;
   }
-  .pc-table :is(.pc-col-more, .pc-col-hide) {
+  .pc-table:has(.pc-col-hide) {
+    @apply max-lg:min-w-0!;
+  }
+  .pc-table .pc-col-more {
     @apply max-sm:hidden;
+  }
+  .pc-table .pc-col-hide {
+    @apply max-lg:hidden;
+  }
+  /* pc-col-main (the essential column, x-table): below lg it takes the room the other columns leave and its truncated
+     text shortens to fit, as a nowrap line otherwise sets the column's minimum width and pushes the table sideways */
+  .pc-table .pc-col-main {
+    @apply max-lg:w-full max-lg:max-w-0;
   }
   /* on a phone the table takes the screen's width exactly: the essential column gets what the checkbox and actions
      leave, and its long text truncates, so the row's actions stay on screen */
