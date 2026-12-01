@@ -9,6 +9,7 @@ use App\Http\Controllers\App\AuditLogController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\ExportsController;
 use App\Http\Controllers\App\FlagGroupsController;
+use App\Http\Controllers\App\FormAssistantController;
 use App\Http\Controllers\App\FormBuilderController;
 use App\Http\Controllers\App\FormOverviewController;
 use App\Http\Controllers\App\FormResponsesController;
@@ -35,6 +36,7 @@ Route::prefix('dashboard')->group(fn () => DashboardController::routes());
 Route::prefix('forms')->group(function () {
     FormsController::routes();
     FormBuilderController::routes();
+    FormAssistantController::routes();
     FormSettingsController::routes();
     FormWebhooksController::routes();
     // before the responses: /{form}/responses/{submission} would otherwise catch /visualize

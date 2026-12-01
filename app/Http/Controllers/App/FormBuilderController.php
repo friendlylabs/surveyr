@@ -8,6 +8,7 @@ use App\Models\FormAsset;
 use App\Models\Zone;
 use App\Support\AssetStorage;
 use App\Support\Audit;
+use App\Support\Copilot\CopilotSettings;
 use App\Support\FormContent;
 use App\Support\FormTheme;
 use App\Support\UploadLimits;
@@ -42,6 +43,8 @@ class FormBuilderController extends Controller
                 'url' => $zone->publicUrl(),
                 'sheets' => $zone->sheets->map(fn ($sheet) => ['name' => $sheet->name, 'columns' => array_column(ZoneFeed::columns($sheet), 'name')])->values(),
             ])->values();
+        // the Creator assistant's chat, while an admin has it on (Admin › Settings › Copilot)
+        $this->assistantUrl = CopilotSettings::enabled('creator') ? route('forms.assistant', $form) : null;
 
         return view('app.forms.build', $this->data);
     }

@@ -63,6 +63,7 @@
     @endpush
     @push('body')
         <script src="@asset('assets/js/pc-tabs.js')" defer></script>
+        <script src="@asset('assets/js/pc-toggle.js')" defer></script>
         <script src="@asset('assets/js/pages/admin-settings.js')" defer></script>
     @endpush
 </x-layout-app>

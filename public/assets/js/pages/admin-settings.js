@@ -3,7 +3,7 @@
  * own list it doesn't match; a group picked in the sheet opens (the side list's tab, which keeps ?group=) and the sheet
  * closes. Each storage form (Private storage, Public assets) shows only the chosen storage's line and fields (those of
  * the others are disabled, so they aren't sent), and its test button posts the form to its test route instead of
- * saving it. Mail shows the server's fields only for SMTP, and tests the same way.
+ * saving it. Mail shows the server's fields only for SMTP, and tests the same way, as does Copilot's model.
  */
 pc.qsa("[data-settings-search]").forEach((search) => {
   const list = search.closest(".pc-settings-nav, .pc-offcanvas-body");
@@ -48,6 +48,16 @@ pc.qsa("[data-storage-form]").forEach((form) => {
 
   // the same fields, checked without saving
   form.querySelector("[data-storage-test]")?.addEventListener("click", (e) => {
+    const save = form.action;
+    form.action = form.dataset.testUrl;
+    submitForm({ preventDefault() {}, target: form, submitter: e.currentTarget });
+    form.action = save;
+  });
+});
+
+// Copilot: the test asks the model for an answer with the fields as typed, unsaved
+pc.qsa("[data-copilot-form]").forEach((form) => {
+  form.querySelector("[data-copilot-test]").addEventListener("click", (e) => {
     const save = form.action;
     form.action = form.dataset.testUrl;
     submitForm({ preventDefault() {}, target: form, submitter: e.currentTarget });

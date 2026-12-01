@@ -1,7 +1,9 @@
 {{--
     The form builder (FormBuilderController@edit): the SurveyJS Creator filling the sheet, the sidebar collapsed.
     Changes autosave (pages/builder.js); the head says so while a change is unsaved, saving or failed, and nothing once
-    saved. The Creator is responsive, so the page opens on any screen.
+    saved. The Creator is responsive, so the page opens on any screen. While an admin has the Creator assistant on, its
+    chat is a page of the Creator's side panel, opened by the sparkle in the panel's tab strip (partials/assistant,
+    pages/assistant.js).
 --}}
 <x-layout-app :title="$form->title" :sidebar="false" :contained-layout="false">
     @push('head')
@@ -28,6 +30,9 @@
 
     {{-- the theme picker sits in the Creator, as the Theme category of the survey's settings (pages/builder.js) --}}
     <div id="formBuilder" class="pc-builder" aria-label="{{ __('Form builder') }}"></div>
+    @if ($assistantUrl)
+        @include('app.forms.partials.assistant')
+    @endif
 
     {{-- read by pages/builder.js; the hex flags keep a "</script>" typed into the form from closing this tag --}}
     <script type="application/json" id="formBuilderConfig">{!! json_encode([
@@ -38,10 +43,12 @@
         'themeUrl' => route('forms.theme', $form),
         'assetUrl' => route('forms.assets', $form),
         'zones' => $zones,
+        'assistantUrl' => $assistantUrl,
     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 
     @push('body')
         <script src="@asset('assets/js/pages/zone-choices.js')" defer></script>
+        @if ($assistantUrl)<script src="@asset('assets/js/pages/assistant.js')" defer></script>@endif
         <script src="@asset('assets/js/pages/builder.js')" defer></script>
     @endpush
 </x-layout-app>

@@ -5,6 +5,8 @@
  *   creator.applyCreatorTheme(surveyjs.creatorThemes.DefaultDark);
  * The toolbox has the Microphone (microphone.js) and Geo Location (geolocation/) questions.
  * A page's own dialog in the Creator's look: settings.showDialog() with a survey dressed by propertyGridCss.
+ * The Creator assistant (Copilot) reads the element types from buildCatalogue() (catalogue.js) and sits in a page of the
+ * Creator's side panel (addCopilotPage, copilot.js).
  */
 import "./license.js";
 // every language SurveyJS knows, so the Translation tab can add any of them (the form library loads only the one picked)
@@ -20,6 +22,8 @@ import { DefaultLight, DefaultDark } from "survey-creator-core/themes";
 import { buildTheme, normalise, themeOptions, decorateSurvey } from "./theme.js";
 import { addThemeCategory } from "./theme-category.js";
 import { previewUploads } from "./uploads.js";
+import { buildCatalogue } from "./catalogue.js";
+import { addCopilotPage } from "./copilot.js";
 import "survey-core/survey-core.css";
 import "survey-creator-core/survey-creator-core.css";
 
@@ -52,4 +56,8 @@ window.surveyjs = Object.assign(window.surveyjs || {}, {
   normaliseTheme: normalise,
   addThemeCategory,
   themeOptions,
+  buildCatalogue,
+  addCopilotPage,
+  Serializer,
+  JsonObject,
 });

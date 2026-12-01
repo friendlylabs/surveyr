@@ -8,12 +8,12 @@ use App\Support\AppName;
 use App\Support\AssetStorage;
 use App\Support\Audit;
 use App\Support\Connectors\GoogleSheets;
+use App\Support\Copilot\CopilotSettings;
 use App\Support\FileStorage;
 use App\Support\MailSettings;
 use App\Support\MapSettings;
 use App\Support\Settings;
 use App\Support\UploadLimits;
-
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +34,8 @@ use Illuminate\View\View;
  * shown again, and leaving one empty keeps it. Switching moves nothing: earlier files stay where they were uploaded.
  * Maps (MapSettings): the provider and style
  * every map uses (a key for those that need one, or the install's own tile server), and where place search goes;
- * checked on a live preview in the admin's browser before saving.
+ * checked on a live preview in the admin's browser before saving. Copilot (CopilotSettings): the AI model's address,
+ * model and key, asked for an answer before they're saved, and which Copilot features are on.
  */
 class SettingsController extends Controller
 {
@@ -48,6 +49,7 @@ class SettingsController extends Controller
             'notifications' => [__('Notifications'), 'bell', __('mail email smtp server sender from test')],
             'maps' => [__('Maps'), 'map', __('tiles location search provider')],
             'connectors' => [__('Connectors'), 'arrows-split-up-and-left', __('google sheets spreadsheet oauth client digest email integrations')],
+            'copilot' => [__('Copilot'), 'sparkles', __('ai model assistant openai key chat creator builder')],
         ];
         $this->group = array_key_exists($request->query('group'), $this->groups) ? $request->query('group') : array_key_first($this->groups);
 
@@ -98,6 +100,12 @@ class SettingsController extends Controller
         $this->googleClientId = Settings::get('google.client_id');
         $this->googleHasSecret = filled(Settings::get('google.client_secret'));
         $this->googleRedirect = GoogleSheets::redirectUri();
+
+        $copilot = CopilotSettings::details();
+        $this->copilotUrl = $copilot['url'];
+        $this->copilotModel = $copilot['model'];
+        $this->copilotHasKey = filled($copilot['key']);
+        $this->copilotFeatures = CopilotSettings::features();
 
         $this->mapProvider = MapSettings::provider();
         $this->mapProviders = [
@@ -452,6 +460,68 @@ class SettingsController extends Controller
         return $this->jsonSuccess(__('Google Sheets saved. Admins can connect spreadsheets under Integrations › Connectors.'));
     }
 
+    /**
+     * Saves the model Copilot uses (address, model, key; the key kept when left empty) and which features are on, once
+     * the service answers with those details. A feature switched on needs a model; with no model, Copilot is off.
+     */
+    public function updateCopilot(Request $request): JsonResponse
+    {
+        $details = $this->copilot($request);
+        $features = array_values(array_intersect(CopilotSettings::FEATURES, (array) $request->input('copilot_features', [])));
+
+        if (filled($details['model']) && ($error = CopilotSettings::test($details))) {
+            return $this->jsonError(__('The model didn\'t answer: :error', ['error' => $error]), 422);
+        }
+
+        Settings::put('copilot.url', $details['url'] === CopilotSettings::DEFAULT_URL ? null : $details['url']);
+        Settings::put('copilot.model', $details['model']);
+        Settings::put('copilot.key', $details['key']);
+        Settings::put('copilot.features', filled($details['model']) ? $features : []);
+        Audit::record('settings.updated', properties: ['group' => 'copilot', 'url' => $details['url'], 'model' => $details['model'], 'features' => $features], workspace: false);
+
+        return $this->jsonSuccess(filled($details['model']) ? __('Copilot saved. The model answered.') : __('Copilot is off.'));
+    }
+
+    /** Asks the model for a one-word answer with the details given, without saving them. */
+    public function testCopilot(Request $request): JsonResponse
+    {
+        $details = $this->copilot($request, requireModel: true);
+        if ($error = CopilotSettings::test($details)) {
+            return $this->jsonError(__('The model didn\'t answer: :error', ['error' => $error]), 422);
+        }
+
+        return $this->jsonSuccess(__('The model answered.'));
+    }
+
+    /**
+     * The model's details, asked for: its address (the default when empty), model and key (an empty key keeps the
+     * saved one, unless the address changed: a key belongs to its service).
+     *
+     * @return array{url: string, model: ?string, key: ?string}
+     */
+    private function copilot(Request $request, bool $requireModel = false): array
+    {
+        $input = $request->validate([
+            'copilot_url' => ['nullable', 'url:http,https', 'max:500'],
+            // a feature switched on needs a model to run on
+            'copilot_model' => [$requireModel ? 'required' : 'required_with:copilot_features', 'nullable', 'string', 'max:150'],
+            'copilot_key' => ['nullable', 'string', 'max:500'],
+            'copilot_features' => ['nullable', 'array'],
+            'copilot_features.*' => [Rule::in(CopilotSettings::FEATURES)],
+        ], [
+            'copilot_model.required_with' => __('Enter a model to turn on a Copilot feature.'),
+        ], ['copilot_url' => __('address'), 'copilot_model' => __('model'), 'copilot_key' => __('key')]);
+
+        $saved = CopilotSettings::details();
+        $url = rtrim(trim((string) ($input['copilot_url'] ?? '')), '/') ?: CopilotSettings::DEFAULT_URL;
+
+        return [
+            'url' => $url,
+            'model' => filled($input['copilot_model'] ?? null) ? trim($input['copilot_model']) : null,
+            'key' => filled($input['copilot_key'] ?? null) ? $input['copilot_key'] : ($url === $saved['url'] ? $saved['key'] : null),
+        ];
+    }
+
     /** A map provider's name, as the save message gives it. */
     private function mapProviderName(string $provider): string
     {
@@ -545,6 +615,8 @@ class SettingsController extends Controller
         Route::post('/maps', [self::class, 'updateMaps'])->name('settings.maps');
         Route::post('/google', [self::class, 'updateGoogle'])->name('settings.google');
         Route::post('/general', [self::class, 'updateGeneral'])->name('settings.general');
+        Route::post('/copilot', [self::class, 'updateCopilot'])->middleware('throttle:10,1')->name('settings.copilot');
+        Route::post('/copilot/test', [self::class, 'testCopilot'])->middleware('throttle:10,1')->name('settings.copilot.test');
         Route::post('/mail', [self::class, 'updateMail'])->middleware('throttle:10,1')->name('settings.mail');
         Route::post('/mail/test', [self::class, 'testMail'])->middleware('throttle:10,1')->name('settings.mail.test');
     }

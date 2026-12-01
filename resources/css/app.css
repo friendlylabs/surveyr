@@ -949,6 +949,447 @@
     @apply flex flex-none items-center gap-2 border-t border-pc-warning-border bg-pc-warning-bg px-7 py-2.5 text-[13px]
       text-pc-warning-text;
   }
+  /* The Creator assistant (app/forms/partials/assistant, pages/assistant.js), a page of the Creator's side panel
+     (resources/js/surveyjs/copilot.js), drawn in the Creator's own look: its fonts, colours, radii and spacing through
+     the same variables its property grid reads (--ctr-*, falling back to the theme's --sjs-*), with its spg-input box
+     and svc-btn buttons, so it follows the Creator's theme, light or dark. The side page lines its content up at the
+     start, so the page and the chat stretch to its full width. */
+  .surveyr-copilot-page {
+    align-self: stretch;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .svc-side-bar__container-content:has(.surveyr-copilot-page) {
+    align-items: stretch;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pc-assistant {
+    --cp-font: var(--ctr-font-family, var(--sjs-font-family, var(--font-family)));
+    /* a chat reads smaller than the property grid's 16px fields: 14px on 20px, from the same base unit */
+    --cp-size: calc(1.75 * var(--sjs-base-unit, 8px));
+    --cp-line: calc(2.5 * var(--sjs-base-unit, 8px));
+    --cp-small: var(--ctr-font-small-size, var(--sjs-font-size-x150, 12px));
+    --cp-small-line: var(--ctr-font-small-line-height, var(--sjs-line-height-x2, 16px));
+    --cp-text: var(--ctr-checkbox-text-color, var(--sjs-layer-1-foreground-100, rgba(0, 0, 0, 0.9)));
+    --cp-muted: var(--ctr-label-text-color, var(--sjs-layer-1-foreground-50, rgba(0, 0, 0, 0.5)));
+    --cp-bg: var(--ctr-property-grid-background-color, var(--sjs-layer-1-background-500, #fff));
+    --cp-field: var(--ctr-editor-background-color, var(--sjs-layer-3-background-500, #f4f4f4));
+    --cp-border: var(--ctr-editor-border-color, var(--sjs-border-10, gainsboro));
+    --cp-radius: var(--ctr-editor-corner-radius, var(--sjs-corner-radius-x075, 6px));
+    --cp-brand: var(--sjs-primary-background-500, #19b394);
+    --cp-brand-soft: var(--sjs-primary-background-10, rgba(25, 179, 148, 0.1));
+    --cp-danger: var(--sjs-special-red, #e50a3e);
+    --cp-gap: var(--sjs-spacing-x2, 16px);
+    --cp-gap-sm: var(--sjs-spacing-x1, 8px);
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background: var(--cp-bg);
+    color: var(--cp-text);
+    font-family: var(--cp-font);
+    font-size: var(--cp-size);
+    line-height: var(--cp-line);
+  }
+  .pc-assistant-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cp-gap-sm);
+    min-height: calc(6 * var(--sjs-base-unit, 8px));
+    padding-inline: var(--cp-gap);
+    background: var(--cp-field);
+    font-size: var(--cp-small);
+    font-weight: 600;
+    color: var(--cp-muted);
+  }
+  .pc-assistant-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-gap-sm);
+    cursor: pointer;
+  }
+  .pc-assistant input[type="checkbox"] {
+    width: calc(2 * var(--sjs-base-unit, 8px));
+    height: calc(2 * var(--sjs-base-unit, 8px));
+    margin: 0;
+    accent-color: var(--cp-brand);
+  }
+  /* small icon buttons (new conversation, attach, remove an image), like the Creator's toolbar icons */
+  .pc-assistant-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(4 * var(--sjs-base-unit, 8px));
+    height: calc(4 * var(--sjs-base-unit, 8px));
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius);
+    background: transparent;
+    color: var(--cp-muted);
+    cursor: pointer;
+  }
+  .pc-assistant-icon:hover {
+    background: var(--cp-brand-soft);
+    color: var(--cp-brand);
+  }
+  .pc-assistant-thread {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--cp-gap);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--cp-gap);
+  }
+  .pc-assistant-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-gap-sm);
+    max-width: 20rem;
+    margin: auto;
+    text-align: center;
+  }
+  .pc-assistant-empty[hidden] {
+    display: none;
+  }
+  .pc-assistant-empty i {
+    font-size: calc(4 * var(--sjs-base-unit, 8px));
+    color: var(--cp-brand);
+  }
+  .pc-assistant-empty strong {
+    font-weight: 600;
+  }
+  .pc-assistant-muted {
+    margin: 0;
+    font-size: var(--cp-small);
+    line-height: var(--cp-small-line);
+    color: var(--cp-muted);
+  }
+  .pc-assistant-msg {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-gap-sm);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .pc-assistant-msg p {
+    margin: 0;
+  }
+  .pc-assistant-msg-user {
+    align-self: flex-end;
+    margin-inline-start: calc(4 * var(--sjs-base-unit, 8px));
+    padding: var(--cp-gap-sm) calc(1.5 * var(--sjs-base-unit, 8px));
+    border-radius: var(--cp-radius);
+    background: var(--cp-field);
+    white-space: pre-wrap;
+  }
+  .pc-assistant-msg-error {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    color: var(--cp-danger);
+  }
+  .pc-assistant-thinking {
+    flex-direction: row;
+    align-items: center;
+    color: var(--cp-muted);
+  }
+  .pc-assistant-question {
+    display: flex;
+    flex-direction: column;
+    gap: calc(0.75 * var(--sjs-base-unit, 8px));
+    padding: calc(1.5 * var(--sjs-base-unit, 8px));
+    border-radius: var(--cp-radius);
+    background: var(--cp-field);
+  }
+  .pc-assistant-question > p {
+    font-weight: 600;
+  }
+  /* a proposal: one row per change, then a foot with what became of it and what can still be done */
+  .pc-assistant-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--cp-radius);
+    background: var(--cp-field);
+    overflow: hidden;
+  }
+  .pc-assistant-changes {
+    display: flex;
+    flex-direction: column;
+    gap: calc(0.75 * var(--sjs-base-unit, 8px));
+    margin: 0;
+    padding: calc(1.5 * var(--sjs-base-unit, 8px));
+    list-style: none;
+    font-size: var(--cp-small);
+    line-height: var(--cp-small-line);
+  }
+  .pc-assistant-changes li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cp-gap-sm);
+  }
+  .pc-assistant-changes li i {
+    flex: none;
+    width: 1.25em;
+    margin-top: 0.15em;
+    color: var(--cp-brand);
+    text-align: center;
+  }
+  .pc-assistant-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cp-gap);
+    min-height: calc(5 * var(--sjs-base-unit, 8px));
+    padding: calc(0.75 * var(--sjs-base-unit, 8px)) calc(1.5 * var(--sjs-base-unit, 8px));
+    box-shadow: inset 0 var(--sjs-stroke-x1, 1px) 0 var(--cp-border);
+  }
+  .pc-assistant-card-foot .pc-assistant-link {
+    margin-inline-start: auto;
+  }
+  .pc-assistant-card-foot .svc-btn + .pc-assistant-link {
+    margin-inline-start: 0;
+  }
+  /* the Creator's own svc-btn, a little tighter in the side panel */
+  .pc-assistant .svc-btn {
+    gap: var(--cp-gap-sm);
+    padding: var(--cp-gap-sm) var(--cp-gap);
+    border: 0;
+  }
+  .pc-assistant-card-foot .svc-btn,
+  .pc-assistant-msg-error .svc-btn,
+  .pc-assistant-question .svc-btn {
+    padding: calc(0.5 * var(--sjs-base-unit, 8px)) calc(1.5 * var(--sjs-base-unit, 8px));
+    font-size: var(--cp-small);
+  }
+  .pc-assistant-card-foot .svc-btn .svc-btn__text,
+  .pc-assistant-msg-error .svc-btn .svc-btn__text,
+  .pc-assistant-question .svc-btn .svc-btn__text {
+    flex-grow: 0;
+    font-size: var(--cp-small);
+    line-height: var(--cp-small-line);
+  }
+  .pc-assistant .svc-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .pc-assistant .svc-btn i {
+    color: var(--ctr-button-text-color, var(--cp-brand));
+  }
+  .pc-assistant-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: var(--cp-small);
+    font-weight: 600;
+    color: var(--cp-muted);
+    cursor: pointer;
+  }
+  .pc-assistant-link:hover {
+    color: var(--cp-brand);
+  }
+  .pc-assistant-state {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(0.75 * var(--sjs-base-unit, 8px));
+    font-size: var(--cp-small);
+    font-weight: 600;
+    color: var(--cp-muted);
+  }
+  .pc-assistant-state-done {
+    color: var(--cp-brand);
+  }
+  .pc-assistant-state-error {
+    color: var(--cp-danger);
+  }
+  /* an answer to pick, like a Creator editor; the recommended one (first) and picked ones in the brand colour */
+  .pc-assistant-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: calc(0.75 * var(--sjs-base-unit, 8px)) calc(1.25 * var(--sjs-base-unit, 8px));
+    border: 0;
+    border-radius: var(--cp-radius);
+    background: var(--cp-bg);
+    box-shadow: inset 0 0 0 var(--sjs-stroke-x1, 1px) var(--cp-border);
+    font: inherit;
+    font-size: calc(1.625 * var(--sjs-base-unit, 8px));
+    line-height: calc(2.25 * var(--sjs-base-unit, 8px));
+    color: var(--cp-text);
+    text-align: start;
+    cursor: pointer;
+  }
+  .pc-assistant-option:hover:not(:disabled),
+  .pc-assistant-option-first,
+  .pc-assistant-option[aria-pressed="true"] {
+    background: var(--cp-brand-soft);
+    box-shadow: inset 0 0 0 var(--sjs-stroke-x2, 2px) var(--cp-brand);
+  }
+  .pc-assistant-option:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .pc-assistant-option-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .pc-assistant-option-text > span:first-child {
+    font-weight: 600;
+  }
+  /* a checklist answer: a tick box before the text; ticked ones in the brand colour */
+  .pc-assistant-option-check {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--cp-gap-sm);
+  }
+  .pc-assistant-option-check > i {
+    flex: none;
+    margin-top: 0.15em;
+    font-size: calc(2 * var(--sjs-base-unit, 8px));
+    color: var(--cp-muted);
+  }
+  .pc-assistant-option-check[aria-pressed="true"] > i {
+    color: var(--cp-brand);
+  }
+  .pc-assistant-option-check:hover:not(:disabled):not([aria-pressed="true"]) {
+    background: var(--cp-bg);
+    box-shadow: inset 0 0 0 var(--sjs-stroke-x1, 1px) var(--cp-brand);
+  }
+  .pc-assistant-question-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-gap-sm);
+    margin-top: calc(0.5 * var(--sjs-base-unit, 8px));
+  }
+  .pc-assistant-question-foot .svc-btn {
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .pc-assistant-compose {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--cp-gap-sm);
+    padding: var(--cp-gap);
+    box-shadow: inset 0 var(--sjs-stroke-x1, 1px) 0 var(--cp-border);
+  }
+  /* the instruction bar: attach, a box that grows with what's typed (up to about eight lines), send */
+  .pc-assistant-field {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--cp-gap-sm);
+    padding: calc(0.75 * var(--sjs-base-unit, 8px));
+    border-radius: var(--cp-radius);
+    background: var(--cp-field);
+    box-shadow: inset 0 0 0 var(--sjs-stroke-x1, 1px) var(--cp-border);
+    transition: box-shadow var(--sjs-creator-transition-duration, 150ms);
+  }
+  .pc-assistant-field:focus-within {
+    box-shadow: inset 0 0 0 var(--sjs-stroke-x2, 2px) var(--cp-brand);
+  }
+  .pc-assistant .pc-assistant-input {
+    flex: 1;
+    min-width: 0;
+    max-height: calc(8 * var(--cp-line));
+    padding: calc(0.5 * var(--sjs-base-unit, 8px)) 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    color: var(--cp-text);
+    resize: none;
+    overflow-y: auto;
+  }
+  .pc-assistant .pc-assistant-input::placeholder {
+    color: var(--cp-muted);
+  }
+  /* + and its menu, opening upwards over the conversation, in the Creator's popup colours */
+  .pc-assistant-add {
+    position: relative;
+    flex: none;
+  }
+  .pc-assistant-menu {
+    position: absolute;
+    bottom: calc(100% + var(--cp-gap-sm));
+    inset-inline-start: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 12rem;
+    padding: calc(0.5 * var(--sjs-base-unit, 8px));
+    border-radius: var(--cp-radius);
+    background: var(--ctr-popup-background-color, var(--sjs-layer-1-background-500, #fff));
+    box-shadow: 0 0 0 var(--sjs-stroke-x1, 1px) var(--cp-border), 0 calc(0.5 * var(--sjs-base-unit, 8px)) calc(2 * var(--sjs-base-unit, 8px)) rgba(0, 0, 0, 0.15);
+  }
+  .pc-assistant-menu[hidden] {
+    display: none;
+  }
+  .pc-assistant-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-gap-sm);
+    width: 100%;
+    padding: var(--cp-gap-sm) calc(1.5 * var(--sjs-base-unit, 8px));
+    border: 0;
+    border-radius: var(--cp-radius);
+    background: transparent;
+    font: inherit;
+    color: var(--cp-text);
+    text-align: start;
+    cursor: pointer;
+  }
+  .pc-assistant-menu-item:hover,
+  .pc-assistant-menu-item:focus-visible {
+    background: var(--cp-brand-soft);
+    outline: none;
+  }
+  .pc-assistant-menu-item i {
+    width: 1.25em;
+    color: var(--cp-muted);
+  }
+  /* send: quiet until there's something to send */
+  .pc-assistant-send[data-ready] {
+    background: var(--cp-brand);
+    color: var(--sjs-primary-foreground, #fff);
+  }
+  .pc-assistant-send[data-ready]:hover {
+    background: var(--cp-brand);
+    color: var(--sjs-primary-foreground, #fff);
+    opacity: 0.9;
+  }
+  .pc-assistant-send:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .pc-assistant-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cp-gap-sm);
+  }
+  .pc-assistant-attachments[hidden] {
+    display: none;
+  }
+  .pc-assistant-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-gap-sm);
+    max-width: 100%;
+    padding-inline-start: var(--cp-gap-sm);
+    border-radius: var(--cp-radius);
+    background: var(--cp-field);
+    font-size: var(--cp-small);
+  }
   .pc-status-success {
     @apply text-pc-success-ink;
   }
