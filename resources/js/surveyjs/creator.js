@@ -5,6 +5,7 @@
  *   creator.applyCreatorTheme(surveyjs.creatorThemes.DefaultDark);
  * The toolbox has the Microphone (microphone.js) and Geo Location (geolocation/) questions.
  * A page's own dialog in the Creator's look: settings.showDialog() with a survey dressed by propertyGridCss.
+ * The Code tab (the Creator's JSON Editor) is a small code editor with survey.json and theme.json (json-editor.js).
  * The Creator assistant (Copilot) reads the element types from buildCatalogue() (catalogue.js) and sits in a page of the
  * Creator's side panel (addCopilotPage, copilot.js).
  */
@@ -21,6 +22,7 @@ import { t } from "./translate.js";
 import { DefaultLight, DefaultDark } from "survey-creator-core/themes";
 import { buildTheme, normalise, themeOptions, decorateSurvey } from "./theme.js";
 import { addThemeCategory } from "./theme-category.js";
+import { configureJsonEditor } from "./json-editor.js";
 import { previewUploads } from "./uploads.js";
 import { buildCatalogue } from "./catalogue.js";
 import { addCopilotPage } from "./copilot.js";
@@ -55,6 +57,7 @@ window.surveyjs = Object.assign(window.surveyjs || {}, {
   decorateSurvey,
   normaliseTheme: normalise,
   addThemeCategory,
+  configureJsonEditor,
   themeOptions,
   buildCatalogue,
   addCopilotPage,

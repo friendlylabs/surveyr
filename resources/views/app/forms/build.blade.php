@@ -29,7 +29,8 @@
     @endif
 
     {{-- the theme picker sits in the Creator, as the Theme category of the survey's settings (pages/builder.js) --}}
-    <div id="formBuilder" class="pc-builder" aria-label="{{ __('Form builder') }}"></div>
+    {{-- data-pc-scrollbar="off": the Creator keeps its own scrollbars (pc-scrollbar.js) --}}
+    <div id="formBuilder" class="pc-builder" data-pc-scrollbar="off" aria-label="{{ __('Form builder') }}"></div>
     @if ($assistantUrl)
         @include('app.forms.partials.assistant')
     @endif

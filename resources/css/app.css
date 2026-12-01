@@ -326,9 +326,11 @@
     display: none !important;
   }
 
-  /* Scrolling — thin, quiet scrollbars that only show while the pointer (or focus) is in the scroll area;
-     smooth programmatic/anchor scrolls. Scroll chaining is left at the default so a section hands the wheel
-     to the page once it has nothing (more) to scroll. */
+  /* Scrolling — thin, quiet scrollbars; smooth programmatic/anchor scrolls. Scroll chaining is left at the default so
+     a section hands the wheel to the page once it has nothing (more) to scroll. The colour stays put: a
+     :where(*:hover) rule that revealed the bar restyled every hovered element, and with the Creator's thousand
+     inherited variables per element each pointer move cost up to seconds in the form builder. On mouse devices inner
+     areas use the overlay thumb anyway (pc-scrollbar.js). */
   @media (prefers-reduced-motion: no-preference) {
     html,
     * {
@@ -337,11 +339,6 @@
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-    transition: scrollbar-color 0.2s;
-  }
-  html,
-  :where(*:hover, *:focus-within) {
     scrollbar-color: var(--color-pc-muted-3) transparent;
   }
   /* Safari has no scrollbar-color; style the WebKit pseudo-elements there instead. */
@@ -357,11 +354,6 @@
       border: 2px solid transparent;
       border-radius: 8px;
       background-clip: padding-box;
-      background-color: transparent;
-    }
-    html::-webkit-scrollbar-thumb,
-    :hover::-webkit-scrollbar-thumb,
-    :focus-within::-webkit-scrollbar-thumb {
       background-color: var(--color-pc-muted-3);
     }
     ::-webkit-scrollbar-thumb:hover {
@@ -370,11 +362,12 @@
   }
 
   /* Overlay scrollbars (pc-scrollbar.js, mouse devices): inner areas drop the native bar and its gutter,
-     a floating thumb is drawn over the hovered area instead. The page keeps its native scrollbar. */
-  html.pc-overlay-scroll body * {
+     a floating thumb is drawn over the hovered area instead. The page keeps its native scrollbar.
+     data-pc-scrollbar="off" on an area keeps its own scrollbars inside it (the form builder: the Creator's own bars). */
+  html.pc-overlay-scroll body *:not([data-pc-scrollbar="off"] *) {
     scrollbar-width: none;
   }
-  html.pc-overlay-scroll body *::-webkit-scrollbar {
+  html.pc-overlay-scroll body *:not([data-pc-scrollbar="off"] *)::-webkit-scrollbar {
     display: none;
   }
   /* data-pc-scrollbar="y": no sideways bar on touch screens either (they swipe) */
@@ -790,6 +783,144 @@
   .pc-builder > * {
     @apply h-full;
   }
+  /* The builder's Code tab (resources/js/surveyjs/json-editor.js): a file bar, a scroller with the line numbers stuck
+     to its left and a transparent textarea over the highlighted text (both on the same font, size, line height and
+     padding, so they line up), the problems when listed, and a foot with the caret's place. */
+  .surveyr-code {
+    --surveyr-code-line: 20px;
+    --surveyr-code-key: #1e293b;
+    --surveyr-code-string: #0f766e;
+    --surveyr-code-number: #b45309;
+    --surveyr-code-keyword: #7c3aed;
+    --surveyr-code-punct: #64748b;
+    @apply flex h-full min-h-0 flex-col bg-pc-surface text-pc-text;
+  }
+  :root[data-pc-theme="dark"] .surveyr-code {
+    --surveyr-code-key: #e2e8f0;
+    --surveyr-code-string: #5eead4;
+    --surveyr-code-number: #fdba74;
+    --surveyr-code-keyword: #c4b5fd;
+    --surveyr-code-punct: #94a3b8;
+  }
+  /* the Code tab's own wrapper (json-editor.js) fills the tab. A class, not :has(): a :has() over the Creator's tab
+     content was re-checked on every change to the canvas and made each layout about three times slower. */
+  .surveyr-code-tab {
+    @apply h-full;
+  }
+  .surveyr-code__bar {
+    @apply flex min-h-11 shrink-0 items-stretch gap-3 border-b border-pc-border pe-2;
+  }
+  .surveyr-code__files {
+    @apply flex items-stretch;
+  }
+  .surveyr-code__file {
+    @apply relative flex cursor-pointer items-center gap-2 border-e border-pc-border px-4 text-sm font-semibold text-pc-muted hover:text-pc-text;
+  }
+  .surveyr-code__file i {
+    @apply text-xs text-pc-muted;
+  }
+  .surveyr-code__file[aria-selected="true"] {
+    @apply bg-pc-surface text-pc-text;
+  }
+  .surveyr-code__file[aria-selected="true"] i {
+    @apply text-pc-brand;
+  }
+  .surveyr-code__file[aria-selected="true"]::after {
+    content: "";
+    @apply absolute inset-x-0 -bottom-px h-px bg-pc-surface;
+  }
+  .surveyr-code__meta {
+    @apply hidden self-center truncate font-pc-mono text-xs text-pc-muted sm:block;
+  }
+  .surveyr-code__actions {
+    @apply ms-auto flex items-center gap-2;
+  }
+  .surveyr-code__status {
+    @apply flex items-center gap-1.5 whitespace-nowrap px-1 text-xs font-semibold text-pc-success;
+  }
+  .surveyr-code__status:not(:disabled) {
+    @apply cursor-pointer hover:underline;
+  }
+  .surveyr-code__status.is-error {
+    @apply text-pc-danger;
+  }
+  .surveyr-code__dot {
+    @apply size-1.5 rounded-full bg-current;
+  }
+  .surveyr-code__scroller {
+    @apply relative flex min-h-0 flex-1 overflow-auto bg-pc-surface-alt;
+  }
+  .surveyr-code__gutter {
+    @apply sticky start-0 z-10 flex h-max min-h-full shrink-0 flex-col border-e border-pc-border bg-pc-surface-alt py-2 text-end font-pc-mono text-xs text-pc-muted select-none;
+    min-width: 3.25rem;
+  }
+  .surveyr-code__gutter > span {
+    @apply block pe-3 ps-2;
+    line-height: var(--surveyr-code-line);
+  }
+  .surveyr-code__gutter > .is-active {
+    @apply bg-pc-surface-soft font-semibold text-pc-text;
+  }
+  .surveyr-code__gutter > .is-error {
+    @apply font-semibold text-pc-danger;
+  }
+  /* as tall as the text (not stretched to the scroller), so the textarea over it covers every line */
+  .surveyr-code__layers {
+    @apply relative min-h-full min-w-0 flex-1 self-start;
+  }
+  .surveyr-code__line {
+    @apply pointer-events-none absolute inset-x-0 top-2 bg-pc-surface-soft;
+    height: var(--surveyr-code-line);
+  }
+  .surveyr-code__highlight,
+  .surveyr-code__input {
+    @apply m-0 block border-0 px-3.5 py-2 font-pc-mono text-[13px] whitespace-pre;
+    line-height: var(--surveyr-code-line);
+    tab-size: 2;
+    letter-spacing: normal;
+    font-variant-ligatures: none;
+  }
+  .surveyr-code__highlight {
+    @apply pointer-events-none relative min-w-full w-max min-h-full;
+    color: var(--surveyr-code-punct);
+  }
+  .surveyr-code__input {
+    @apply absolute inset-0 size-full resize-none overflow-hidden bg-transparent text-transparent outline-none;
+    caret-color: var(--color-pc-text);
+  }
+  .surveyr-code__input::selection {
+    @apply bg-pc-brand/25;
+  }
+  .surveyr-code .tok-key {
+    color: var(--surveyr-code-key);
+  }
+  .surveyr-code .tok-string {
+    color: var(--surveyr-code-string);
+  }
+  .surveyr-code .tok-number {
+    color: var(--surveyr-code-number);
+  }
+  .surveyr-code .tok-keyword {
+    color: var(--surveyr-code-keyword);
+  }
+  .surveyr-code .tok-punct {
+    color: var(--surveyr-code-punct);
+  }
+  .surveyr-code__problems {
+    @apply max-h-40 shrink-0 overflow-auto border-t border-pc-border bg-pc-surface py-1 text-sm;
+  }
+  .surveyr-code__problems button {
+    @apply flex w-full cursor-pointer gap-3 px-4 py-1.5 text-start text-pc-text-2 hover:bg-pc-surface-soft;
+  }
+  .surveyr-code__problems button span {
+    @apply shrink-0 font-pc-mono text-xs leading-5 text-pc-danger;
+  }
+  .surveyr-code__foot {
+    @apply flex min-h-8 shrink-0 items-center justify-between gap-4 border-t border-pc-border px-4 text-xs text-pc-muted;
+  }
+  .surveyr-code__foot [data-caret] {
+    @apply font-pc-mono;
+  }
   /* The Designer's header (pages/builder.js designerHeader): hidden while the title isn't shown; with the advanced
      header, a three-column grid placing the logo and the title (description under it) where the theme puts them, at
      its height and on its background. Two rows per vertical position, the logo's over the title's, so they stack when
@@ -841,14 +972,15 @@
   }
   /* SurveyJS's scroll areas (sv-scroll: the Creator's canvas, toolbox and settings) pair a scroller with a bar of their
      own and keep the two in step both ways. Smooth scrolling animated each of those syncs, so they undid each other and
-     the wheel did nothing; they scroll instantly instead. Their bar goes (overlay scrollbars hid it anyway) and the
-     overlay thumb (pc-scrollbar.js) is drawn over the scroller as on any other area. !important: SurveyJS's styles sit
-     outside the layers. */
+     the wheel did nothing; they scroll instantly instead. In the form builder (data-pc-scrollbar="off") they keep their
+     own bar: the overlay thumb's measuring on every hover stalled the Creator for seconds. Elsewhere their bar goes and
+     the overlay thumb (pc-scrollbar.js) is drawn over the scroller as on any other area. !important: SurveyJS's styles
+     sit outside the layers. */
   .sv-scroll__scroller,
   .sv-scroll__scrollbar {
     scroll-behavior: auto !important;
   }
-  html.pc-overlay-scroll .sv-scroll__scrollbar {
+  html.pc-overlay-scroll .sv-scroll__scrollbar:not([data-pc-scrollbar="off"] *) {
     display: none !important;
   }
   /* Choices from a zone (pages/zone-choices.js), in the Creator's own dialog with its fields laid out like legacy's data

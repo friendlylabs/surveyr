@@ -3,8 +3,9 @@
  * #formBuilder with the form from #formBuilderConfig, and autosaves.
  *   - Each save sends the revision it started from; the server refuses (409) when someone else saved in between, and
  *     saving stops until the page is reloaded, so nobody's changes are lost silently.
- *   - The head's status reads Saved / Saving… / Unsaved changes / Not saved; a failed save is retried with the next
- *     change, and leaving with unsaved changes asks first.
+ *   - The head's status reads Saved / Saving… / Unsaved changes / Not saved; a save that fails on the connection or
+ *     the server is tried again on its own (after 2, 5, 10 and 30 s, then every minute, and at once when the browser
+ *     is back online), and leaving with unsaved changes asks first.
  *   - The Creator follows the app's light / dark theme and brand colour.
  */
 (function () {
@@ -34,20 +35,51 @@
     statusText.textContent = labels[state];
   }
 
+  /**
+   * Tries a failed save again: after 2, 5, 10 and 30 seconds, then every minute, and at once when the browser comes
+   * back online. `failures` counts the failures in a row (the first one tells the user; the rest only keep the status).
+   */
+  function retrying(run) {
+    const delays = [2000, 5000, 10000, 30000, 60000];
+    let timer = null;
+    const retry = {
+      failures: 0,
+      schedule() {
+        clearTimeout(timer);
+        timer = setTimeout(fire, delays[Math.min(retry.failures++, delays.length - 1)]);
+      },
+      reset() {
+        retry.failures = 0;
+        clearTimeout(timer);
+        timer = null;
+      },
+    };
+    function fire() {
+      clearTimeout(timer);
+      timer = null;
+      run();
+    }
+    window.addEventListener("online", () => timer && fire());
+    return retry;
+  }
+
   // the form's theme choices (forms.theme); set up first, as the Creator reads them while it's built
   let theme = surveyjs.normaliseTheme(config.theme);
 
   // the Theme category in the survey's settings (property grid), drawn by the Creator's own editors; it reads and
   // changes `theme`, and is registered before the Creator exists
-  const themeLabels = Object.fromEntries(["Theme", "Style", "Layout", "Palette", "Brand colour", "Mode", "Font", "Background image",
-    "Classic", "Brutalist", "Soft", "Minimal", "Panels", "Panelless", "Custom colour", "Light", "Dark", "Nunito Sans", "System", "Serif", "Mono"]
+  const themeLabels = Object.fromEntries(["Theme", "Style", "Layout", "Palette", "Brand colour", "Mode", "Font", "Background image", "Background opacity (%)", "Page colour", "Image placement", "Cover", "Left half", "Right half",
+    "Classic", "Brutalist", "Soft", "Minimal", "Editorial", "Panels", "Panelless", "Custom colour", "Light", "Dark", "Nunito Sans", "System", "Serif", "Mono",
+    "Header", "Basic", "Advanced", "Header width", "Form width", "Full width", "Header height (px, 0 fits the content)", "Logo position",
+    "Logo vertical position", "Title position", "Title vertical position", "Left", "Center", "Right", "Top", "Middle", "Bottom",
+    "Header background", "None", "Accent", "Custom", "Header colour", "Header image", "Header image opacity (%)"]
     .map((text) => [text, pc.t(text)]));
   surveyjs.addThemeCategory({ labels: themeLabels, get: () => theme, set: (key, value) => chooseTheme(key, value) });
 
   const creator = new surveyjs.SurveyCreator({
     showLogicTab: true,
     showJSONEditorTab: true,
-    showTranslationTab: false,
+    showTranslationTab: true,
     showThemeTab: false,
     showCreatorThemeSettings: false,
     autoSaveEnabled: true,
@@ -94,19 +126,50 @@
   applyTheme();
   document.addEventListener("pc:theme", applyTheme);
 
-  // the Preview tab shows the form without its title, as the preview page does (the page head already names it), and
-  // keeps any file, signature or recording in this browser tab only
+  // the Preview tab shows the form as respondents see it, header included, and keeps any file, signature or recording
+  // in this browser tab only
   creator.onSurveyInstanceCreated.add((_, options) => {
+    if (options.area === "designer-tab") designerHeader();
     if (options.area !== "preview-tab") return;
-    options.survey.showTitle = false;
+    surveyjs.decorateSurvey(options.survey, theme, { question: pc.t("Question"), enter: pc.t("or press Enter ↵") });
     surveyjs.previewUploads(options.survey);
   });
 
-  creator.onModified.add(() => {
+  /**
+   * The settings pane stays on the Preview tab: the Designer's property grid (and its category strip) is shown again
+   * when the Preview opens, as the Designer hides it on leaving. The Preview draws the form once, so a change made in
+   * the pane redraws it (refreshPreview).
+   */
+  creator.onActiveTabChanged.add((_, options) => {
+    if (options.tabName !== "preview") return;
+    const designer = creator.getPlugin("designer");
+    if (!designer?.propertyGridTab) return;
+    // Copilot open (pages/assistant.js) stays the side panel's page on the Preview too, so the two never show at once;
+    // the strip still shows, to leave it for a settings category
+    if (creator.sidebar?.activePage === "surveyr-copilot") {
+      designer.updateTabControl();
+      return;
+    }
+    designer.propertyGridTab.visible = true;
+    designer.updateTabControl();
+    designer.setPropertyGridIsActivePage();
+  });
+
+  /** Redraws the Preview with the form and theme as they are now, a moment after the last change. */
+  const refreshPreview = pc.debounce(() => {
+    if (creator.activeTab === "preview") creator.getPlugin("preview")?.update();
+  }, 400);
+
+  creator.onModified.add((_, options) => {
+    refreshPreview();
+    // the Designer's header follows "Make the title and description visible" as it's ticked
+    if (options?.name === "showTitle") designerHeader();
     if (conflict) return;
     dirty = true;
     setStatus("unsaved");
   });
+
+  const surveyRetry = retrying(() => dirty && !conflict && creator.saveSurvey());
 
   creator.saveSurveyFunc = async (saveNo, callback) => {
     if (conflict) {
@@ -158,6 +221,7 @@
 
       revision = data.revision;
       dirty = false;
+      surveyRetry.reset();
       setStatus("saved");
       if (data.title) {
         const heading = document.querySelector(".pc-page-title");
@@ -165,15 +229,17 @@
       }
       callback(saveNo, true);
     } catch (err) {
-      // offline or a server error: the next change saves again
+      // offline or a server error: tried again on its own (a change in between saves sooner)
       setStatus("error");
+      if (!surveyRetry.failures) toast.error({ message: pc.t("Couldn't save the form. It will be tried again; keep this page open.") });
+      surveyRetry.schedule();
       callback(saveNo, false);
     }
   };
 
   // leaving with changes that haven't reached the server asks first
   window.addEventListener("beforeunload", (e) => {
-    if (dirty || status?.dataset.state === "saving") {
+    if (dirty || themePending || status?.dataset.state === "saving") {
       e.preventDefault();
       e.returnValue = "";
     }
@@ -221,34 +287,143 @@
    * form in it) and saves a moment later.
    */
 
-  /** Applies the theme to the Creator; its Preview tab shows the form in it (the Designer keeps its editing look). */
+  /**
+   * Applies the theme to the Creator; its Preview tab shows the form in it. The Designer keeps its editing look but
+   * lays its header out as the theme arranges it (designerHeader).
+   */
   function applyFormTheme() {
     creator.theme = surveyjs.buildTheme(theme);
+    refreshPreview();
+    designerHeader();
+  }
+
+  /**
+   * The Designer's header, arranged as the advanced header will be: where the logo and the title go, its height and
+   * background, as variables on the builder that app.css (.pc-builder[data-header="advanced"]) lays the header out
+   * with. Nothing is written into the form. The Designer's header is hidden when the title isn't shown.
+   */
+  function designerHeader() {
+    const advanced = theme.headerView === "advanced";
+    host.dataset.header = advanced ? "advanced" : "basic";
+    host.toggleAttribute("data-header-hidden", creator.survey?.showTitle === false);
+    if (!advanced) return;
+
+    const column = { left: 1, center: 2, right: 3 };
+    // each vertical position has two rows, the logo's over the title's, so the two stack when they share a cell (and
+    // sit side by side when only the column differs)
+    const row = { top: 1, middle: 3, bottom: 5 };
+    const sameCell = theme.headerLogoX === theme.headerTitleX && theme.headerLogoY === theme.headerTitleY;
+    const vars = {
+      "--pc-header-logo-column": column[theme.headerLogoX],
+      "--pc-header-logo-row": row[theme.headerLogoY],
+      "--pc-header-logo-justify": { left: "start", center: "center", right: "end" }[theme.headerLogoX],
+      "--pc-header-title-column": column[theme.headerTitleX],
+      "--pc-header-title-row": row[theme.headerTitleY] + (sameCell ? 1 : 0),
+      "--pc-header-title-justify": { left: "start", center: "center", right: "end" }[theme.headerTitleX],
+      "--pc-header-title-align": theme.headerTitleX,
+      "--pc-header-height": theme.headerHeight ? `${theme.headerHeight}px` : "auto",
+      "--pc-header-background": creator.theme?.cssVariables?.["--sjs-header-backcolor"] || "transparent",
+      "--pc-header-image": theme.headerImage ? `url("${encodeURI(theme.headerImage)}")` : "none",
+      "--pc-header-image-opacity": theme.headerImage ? theme.headerImageOpacity / 100 : 1,
+    };
+    Object.entries(vars).forEach(([name, value]) => host.style.setProperty(name, String(value)));
   }
   applyFormTheme();
 
-  const saveTheme = pc.debounce(storeTheme, 500);
+  // a theme waiting to be saved counts as unsaved (the beforeunload guard asks first); one save runs at a time and a
+  // change made during it saves again after, so an older theme can never land after a newer one. The wait only
+  // gathers keystrokes into one request: the theme is applied at once and kept here until a save gets through.
+  let themePending = false;
+  let themeSaving = false;
+  const storeThemeSoon = pc.debounce(storeTheme, 500);
+  const themeRetry = retrying(() => themePending && storeTheme());
+  function saveTheme() {
+    themePending = true;
+    setStatus("unsaved");
+    storeThemeSoon();
+  }
 
   async function storeTheme() {
+    if (themeSaving) return;
+    themeSaving = true;
+    themePending = false;
     setStatus("saving");
     try {
-      const [response, data] = await post(config.themeUrl, theme);
-      if (!response.ok) throw new Error(Object.values(data.errors || {})[0]?.[0] || data.message || "theme");
-      setStatus(dirty ? "unsaved" : "saved");
+      const sent = theme;
+      const [response, data] = await post(config.themeUrl, sent);
+      if (response.status === 422 || response.status === 419) {
+        // refused (a choice it won't take) or the session ended: sending it again won't help
+        themeRetry.reset();
+        setStatus("error");
+        toast.error({ message: response.status === 419 ? pc.t("Your session expired. Reload the page and try again.") : Object.values(data.errors || {})[0]?.[0] || data.message || pc.t("Couldn't save the theme. Try again.") });
+        return;
+      }
+      if (!response.ok) throw new Error("theme");
+      themeRetry.reset();
+      // an image copied from another form comes back at its new address; taken on unless it was changed meanwhile
+      const adopted = ["backgroundImage", "headerImage"].filter((key) => data.theme && data.theme[key] !== sent[key] && theme[key] === sent[key]);
+      if (adopted.length) {
+        theme = surveyjs.normaliseTheme({ ...theme, ...Object.fromEntries(adopted.map((key) => [key, data.theme[key]])) });
+        applyFormTheme();
+      }
+      setStatus(dirty || themePending ? "unsaved" : "saved");
     } catch (err) {
+      // offline or a server error: kept as unsaved and tried again on its own
+      themePending = true;
       setStatus("error");
-      toast.error({ message: err.message === "theme" ? pc.t("Couldn't save the theme. Try again.") : err.message });
+      if (!themeRetry.failures) toast.error({ message: pc.t("Couldn't save the theme. It will be tried again; keep this page open.") });
+      themeRetry.schedule();
+    } finally {
+      themeSaving = false;
+      // a change made during the save goes now (a failed one waits for its retry)
+      if (themePending && !themeRetry.failures) storeTheme();
     }
   }
 
-  /** Changes one choice (a custom palette starts from the brand green), applies it and saves. */
+  /** Changes one choice (a custom palette starts from the brand green, a custom header from white), applies it and saves. */
   function chooseTheme(key, value) {
     const next = { ...theme, [key]: value };
     if (key === "palette" && value === "custom" && !next.color) next.color = "#19b394";
+    if (key === "headerBackground" && value === "custom" && !next.headerColor) next.headerColor = "#ffffff";
     theme = surveyjs.normaliseTheme(next);
     applyFormTheme();
     saveTheme();
   }
+
+  /**
+   * Puts a whole theme on the form (theme.json in the Code tab): applied at once and saved, and returns
+   * what couldn't be used, each as { text, key }: keys a theme doesn't have, and values it doesn't take (they fall
+   * back). Images uploaded to another form are kept: the save copies them into this form (FormTheme::adoptImages) and
+   * the theme takes the copies' addresses (storeTheme).
+   */
+  function useTheme(choices) {
+    const known = Object.keys(theme);
+    const next = surveyjs.normaliseTheme(choices);
+    const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    const problems = [
+      ...Object.keys(choices).filter((key) => !known.includes(key)).map((key) => ({ key, text: pc.t("\":key\" isn't a theme setting.", { key }) })),
+      ...known
+        .filter((key) => choices[key] != null && next[key] != null && !same(choices[key], next[key]))
+        .map((key) => ({ key, text: pc.t("\":key\" can't be :value; it stays :fallback.", { key, value: JSON.stringify(choices[key]), fallback: JSON.stringify(next[key]) }) })),
+    ];
+    theme = next;
+    applyFormTheme();
+    creator.designerPropertyGrid?.refresh();
+    saveTheme();
+    return problems;
+  }
+
+  // the Code tab (resources/js/surveyjs/json-editor.js) shows and edits the theme as theme.json
+  surveyjs.configureJsonEditor({
+    theme: {
+      get: () => theme,
+      set: useTheme,
+    },
+  });
+
+  // the Creator assistant (pages/assistant.js), while an admin has it on: it applies its edits through the Creator and
+  // its theme through useTheme, and uploads attached images like the Creator's own
+  window.pcAssistant?.(creator, { url: config.assistantUrl, getTheme: () => theme, useTheme, upload });
 
   surveyjs.renderSurveyCreator(creator, host);
 })();

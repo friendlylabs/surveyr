@@ -153,6 +153,10 @@
 
     document.addEventListener("pointerover", (e) => {
       if (drag || e.pointerType === "touch" || e.target.closest(".pc-scrollbar")) return;
+      if (e.target.closest('[data-pc-scrollbar="off"]')) {
+        if (targets.y || targets.x) hide();
+        return;
+      }
       Object.assign(targets, resolve(e.target));
       schedule();
     });
