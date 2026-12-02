@@ -3855,6 +3855,10 @@
   .pc-viz.pc-viz-packed > .pc-viz-columns:last-child {
     @apply mb-0;
   }
+  /* two columns (fewer than six charts, resources/js/visualize): each at most 720px wide */
+  .pc-viz.pc-viz-two > .pc-viz-columns {
+    @apply max-w-[calc(2*720px+--spacing(4))];
+  }
   .pc-viz-column {
     @apply flex min-w-0 flex-1 basis-0 flex-col gap-4;
   }

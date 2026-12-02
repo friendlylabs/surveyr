@@ -7,7 +7,8 @@
  * button, or the browser's own) lays the cards out in rows of two in the tab's order and redraws every chart at half
  * the printed page's width first, then puts the columns back (app.css @media print colours and breaks the pages).
  *
- * Masonry: the cards are dealt, in the tab's order, into as many columns as fit (each at least COLUMN_MIN wide),
+ * Masonry: the cards are dealt, in the tab's order, into as many columns as fit (each at least COLUMN_MIN wide; two
+ * at most, each at most 720px, under THREE_COLUMNS_FROM charts),
  * every card to the column that's shortest so far, so the order reads across and the columns end close together.
  * The shorter columns then stretch to the tallest: each card grows by at most STRETCH_MAX, its body pushed down so
  * the charts line up along the bottom; a gap bigger than that is left, rather than cards turning into empty boxes.
@@ -59,6 +60,13 @@ function visualize() {
   /** Most a card grows to line a column's bottom up with the tallest. */
   const STRETCH_MAX = 96;
 
+  /** Fewer charts than this go in at most two columns (each at most 720px wide, app.css .pc-viz-two). */
+  const THREE_COLUMNS_FROM = 6;
+
+  /** How many columns fit a width: never more than the charts, and three only from THREE_COLUMNS_FROM charts. */
+  const columnsAt = (width) =>
+    Math.max(1, Math.min(cards.size < THREE_COLUMNS_FROM ? 2 : 3, cards.size, Math.floor((width + GAP) / (COLUMN_MIN + GAP))));
+
   /** Most points a line chart takes in one column; with more it's drawn across two. */
   const WIDE_POINTS = 10;
 
@@ -66,10 +74,11 @@ function visualize() {
   function pack() {
     if (!board || !cards.size) return;
     // never more columns than charts, so one or two charts take the width there is
-    const count = Math.max(1, Math.min(3, cards.size, Math.floor((board.clientWidth + GAP) / (COLUMN_MIN + GAP))));
+    const count = columnsAt(board.clientWidth);
 
     board.querySelectorAll(".pc-viz-columns").forEach((segment) => segment.remove());
     board.classList.add("pc-viz-packed");
+    board.classList.toggle("pc-viz-two", count === 2);
 
     // runs of cards dealt into columns; a wide chart (with room for one) a band of its own between them
     let run = [];
@@ -139,7 +148,7 @@ function visualize() {
       board.append(card);
     });
     board.querySelectorAll(".pc-viz-columns").forEach((segment) => segment.remove());
-    board.classList.remove("pc-viz-packed");
+    board.classList.remove("pc-viz-packed", "pc-viz-two");
   }
   /**
    * A chart's width on paper: half an A4 page's content (186mm ≈ 703px, app.css @page, less the 16px between the two
@@ -319,8 +328,7 @@ function visualize() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (!board || board.clientWidth === lastWidth) return;
-      const fits = (width) => Math.max(1, Math.min(3, cards.size, Math.floor((width + GAP) / (COLUMN_MIN + GAP))));
-      fits(board.clientWidth) === fits(lastWidth) ? even() : layout();
+      columnsAt(board.clientWidth) === columnsAt(lastWidth) ? even() : layout();
       lastWidth = board.clientWidth;
     }, 150);
   });
