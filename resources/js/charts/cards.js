@@ -4,7 +4,10 @@
  * its table otherwise; and its chart downloaded as a PNG. Shared by Visualize and the reports.
  */
 
-/** Brings the card in line with the engine: its visual, its chart drawn (at `width`, or its pane's own) when it has one. */
+/**
+ * Brings the card in line with the engine: its visual, its chart drawn (at `width`, or its pane's own) when it has one.
+ * On screen a chart is drawn taller by the card's data-viz-grow (px), set by a page that evens its columns.
+ */
 export function paintCard(analytics, card, width = null) {
   const name = card.dataset.vizCard;
   const visual = analytics.visual(name);
@@ -29,7 +32,9 @@ export function paintCard(analytics, card, width = null) {
   if (options) {
     const holder = chartPane.querySelector("[data-pc-chart]");
     holder.setAttribute("aria-label", analytics.describe(name));
-    const drawn = analytics.chart(name, null, { width: width ?? chartPane.clientWidth });
+    const chart = analytics.chart(name, null, { width: width ?? chartPane.clientWidth });
+    const grow = width === null ? Number(card.dataset.vizGrow || 0) : 0;
+    const drawn = grow ? { ...chart, chart: { ...chart.chart, height: chart.chart.height + grow } } : chart;
     const printed = width === null ? drawn : { ...drawn, chart: { ...drawn.chart, width } };
     // a legend beside the chart goes under it in a narrow (printed) column
     if (width !== null && drawn.legend?.position === "right") printed.legend = { ...drawn.legend, position: "bottom" };

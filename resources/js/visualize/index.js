@@ -10,8 +10,9 @@
  * Masonry: the cards are dealt, in the tab's order, into as many columns as fit (each at least COLUMN_MIN wide; two
  * at most, each at most 720px, under THREE_COLUMNS_FROM charts),
  * every card to the column that's shortest so far, so the order reads across and the columns end close together.
- * The shorter columns then stretch to the tallest: each card grows by at most STRETCH_MAX, its body pushed down so
- * the charts line up along the bottom; a gap bigger than that is left, rather than cards turning into empty boxes.
+ * The shorter columns then reach for the tallest: their charts are drawn taller first (each by at most GROW_SHARE of
+ * its height); what that leaves, each card grows by at most STRETCH_MAX, its body pushed down so the charts line up
+ * along the bottom; a gap bigger than that is left, rather than cards turning into empty boxes.
  * A line across many points (more than WIDE_POINTS) is drawn wide: a row of its own with one column beside it (2:1
  * with three columns, 1:1 with two), the charts after it stacked in that column until they reach its height.
  *
@@ -59,6 +60,9 @@ function visualize() {
 
   /** Most a card grows to line a column's bottom up with the tallest. */
   const STRETCH_MAX = 96;
+
+  /** Most a chart is drawn taller to line a column's bottom up with the tallest, as a share of its own height. */
+  const GROW_SHARE = 0.5;
 
   /** Fewer charts than this go in at most two columns (each at most 720px wide, app.css .pc-viz-two). */
   const THREE_COLUMNS_FROM = 6;
@@ -202,6 +206,7 @@ function visualize() {
     const shown = columns.map((column) => [...column.children]);
     shown.flat().forEach((card) => (card.style.minHeight = ""));
     columns.forEach((column) => column.classList.remove("pc-viz-column-even"));
+    growCharts(shown);
     if (columns.length < 2) return;
 
     const heights = shown.map((list) => list.reduce((sum, card) => sum + card.offsetHeight, 0) + GAP * Math.max(0, list.length - 1));
@@ -213,6 +218,31 @@ function visualize() {
       // within reach: the column fills exactly (its cards share the room); beyond, each grows by the most allowed
       if (each <= STRETCH_MAX) columns[index].classList.add("pc-viz-column-even");
       else list.forEach((card) => (card.style.minHeight = `${card.offsetHeight + STRETCH_MAX}px`));
+    });
+  }
+
+  /** A card's drawn chart (its canvas), or null when it shows a table, a map or figures. */
+  const chartCanvas = (card) => card.querySelector('[data-viz-pane="chart"]:not([hidden]) [data-pc-chart-canvas]');
+
+  /**
+   * Draws the shorter columns' charts taller toward the tallest column: the shortfall shared by the column's charts,
+   * each growing by at most GROW_SHARE of its own height. A card is only redrawn when its growth changes.
+   */
+  function growCharts(shown) {
+    const grown = (card) => Number(card.dataset.vizGrow || 0);
+    const heights = shown.map((list) => list.reduce((sum, card) => sum + card.offsetHeight - grown(card), 0) + GAP * Math.max(0, list.length - 1));
+    const tallest = Math.max(...heights);
+
+    shown.forEach((list, index) => {
+      const charted = shown.length > 1 ? list.filter(chartCanvas) : [];
+      const each = charted.length ? (tallest - heights[index]) / charted.length : 0;
+      list.forEach((card) => {
+        const canvas = charted.includes(card) && chartCanvas(card);
+        const grow = canvas ? Math.floor(Math.min(each, (parseFloat(canvas.style.minHeight) - grown(card)) * GROW_SHARE)) : 0;
+        if (grow === grown(card)) return;
+        card.dataset.vizGrow = grow;
+        paintCard(analytics, card);
+      });
     });
   }
 
