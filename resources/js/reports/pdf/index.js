@@ -9,6 +9,8 @@ import "svg2pdf.js";
 import regularUrl from "../../../fonts/NunitoSans-Regular.ttf?url";
 import semiboldUrl from "../../../fonts/NunitoSans-SemiBold.ttf?url";
 import boldUrl from "../../../fonts/NunitoSans-Bold.ttf?url";
+import italicUrl from "../../../fonts/NunitoSans-Italic.ttf?url";
+import boldItalicUrl from "../../../fonts/NunitoSans-BoldItalic.ttf?url";
 import { readSections } from "./model.js";
 import { paginate } from "./pages.js";
 import { render } from "./render.js";
@@ -24,17 +26,22 @@ async function base64(url) {
 
 /**
  * Embeds the fonts: the family in every weight the charts' SVG asks for (svg2pdf names a weight's style "600normal" and
- * the like, "normal" and "bold" for 400 and 700), and the semibold under its own name for the text drawn here.
+ * the like, "normal" and "bold" for 400 and 700), its italics (the text's italic marks), and the semibold under its own
+ * name for the text drawn here.
  */
 async function addFonts(doc) {
-  const [regular, semibold, bold] = await Promise.all([regularUrl, semiboldUrl, boldUrl].map(base64));
+  const [regular, semibold, bold, italic, boldItalic] = await Promise.all([regularUrl, semiboldUrl, boldUrl, italicUrl, boldItalicUrl].map(base64));
   doc.addFileToVFS("NunitoSans-Regular.ttf", regular);
   doc.addFileToVFS("NunitoSans-SemiBold.ttf", semibold);
   doc.addFileToVFS("NunitoSans-Bold.ttf", bold);
+  doc.addFileToVFS("NunitoSans-Italic.ttf", italic);
+  doc.addFileToVFS("NunitoSans-BoldItalic.ttf", boldItalic);
   const styles = {
     "NunitoSans-Regular.ttf": ["normal", "100normal", "200normal", "300normal", "500normal"],
     "NunitoSans-SemiBold.ttf": ["600normal"],
     "NunitoSans-Bold.ttf": ["bold", "800normal", "900normal"],
+    "NunitoSans-Italic.ttf": ["italic"],
+    "NunitoSans-BoldItalic.ttf": ["bolditalic"],
   };
   Object.entries(styles).forEach(([file, names]) => names.forEach((name) => doc.addFont(file, FONT, name)));
   doc.addFont("NunitoSans-SemiBold.ttf", FONT_SEMIBOLD, "normal");

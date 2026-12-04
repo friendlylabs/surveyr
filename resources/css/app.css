@@ -4129,6 +4129,25 @@
   .pc-report-text {
     @apply m-0 max-w-[72ch] text-[15px] leading-relaxed text-pc-text;
   }
+  /* rich text (App\Support\Reports\RichText): lists, links and marks, alike on the page and in the editor */
+  .pc-report-list {
+    @apply flex flex-col gap-1 ps-6;
+  }
+  ul.pc-report-list {
+    @apply list-disc;
+  }
+  ol.pc-report-list {
+    @apply list-decimal;
+  }
+  .pc-report-list > li {
+    @apply ps-1 marker:text-pc-muted;
+  }
+  .pc-report-text a {
+    @apply text-pc-brand-ink underline underline-offset-2 hover:text-pc-brand;
+  }
+  .pc-report-text strong {
+    @apply font-bold text-pc-ink;
+  }
   .pc-report-query {
     @apply rounded-pc-control bg-pc-brand-soft px-1 font-semibold text-pc-brand-ink;
   }
@@ -4376,6 +4395,33 @@
     @apply block min-h-16 w-full resize-none overflow-hidden rounded-pc-control border border-transparent bg-transparent
       px-2 py-1.5 text-[15px] leading-relaxed text-pc-text outline-none placeholder:text-pc-muted hover:border-pc-border-soft
       focus:border-pc-brand;
+  }
+  /* the rich text editor (reports/richtext.js): its blocks spaced like the page's, its placeholder while empty */
+  .pc-studio-rich {
+    @apply flex flex-col gap-3 break-words;
+  }
+  .pc-studio-rich > p,
+  .pc-studio-rich > div {
+    @apply m-0 max-w-[72ch];
+  }
+  .pc-studio-rich.is-empty::before {
+    @apply pointer-events-none text-pc-muted content-[attr(data-placeholder)];
+  }
+  .pc-studio-rich .pc-report-query {
+    @apply cursor-default select-all;
+  }
+  /* the floating bar over a selection in it, and the box for a link's address */
+  .pc-rich-bar {
+    @apply fixed z-[60] flex items-center gap-0.5 rounded-pc-popover border border-pc-border bg-pc-surface p-1 shadow-lg;
+  }
+  .pc-rich-bar[hidden] {
+    @apply hidden;
+  }
+  .pc-rich-bar .pc-btn[aria-pressed="true"] {
+    @apply bg-pc-brand-soft text-pc-brand-ink;
+  }
+  .pc-rich-sep {
+    @apply mx-1 h-5 w-px bg-pc-border-soft;
   }
   .pc-studio-asked {
     @apply flex flex-wrap gap-1.5 px-2;

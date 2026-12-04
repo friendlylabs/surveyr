@@ -2,7 +2,6 @@
 
 namespace App\Support\Reports;
 
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
@@ -116,28 +115,6 @@ class Queries
         }
 
         return $pieces;
-    }
-
-    /**
-     * A paragraph as HTML: its text escaped (line breaks kept), each token a [data-report-query] span holding its
-     * answer: the saved one (or a dash) when answers are given, otherwise "…" for resources/js/reports/index.js to fill in.
-     *
-     * @param  array<string, string>|null  $answers
-     */
-    public static function html(string $paragraph, ?array $answers): HtmlString
-    {
-        $html = '';
-        foreach (self::pieces($paragraph) as $piece) {
-            if (! isset($piece['query'])) {
-                $html .= nl2br(e($piece['text']), false);
-
-                continue;
-            }
-            $answer = $answers === null ? '…' : ($answers[$piece['query']] ?? '—');
-            $html .= '<span class="pc-report-query" data-report-query="'.e($piece['query']).'">'.e($answer).'</span>';
-        }
-
-        return new HtmlString($html);
     }
 
     /**

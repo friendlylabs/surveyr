@@ -9,14 +9,16 @@
  * answers every `query:{…}` span and the Queries panel's named queries. Only one-line answers show. Publish posts the
  * answers as shown, which the public link then shows.
  *
- * The editor is a studio (reports/studio.js, its Design panel reports/design.js); this file also runs the named query
- * rows of the Queries panel, the chart panels (charts/form.js) and copying the public link.
+ * The editor is a studio (reports/studio.js, its Design panel reports/design.js, its rich text reports/richtext.js);
+ * this file also runs the named query rows of the Queries panel, the chart panels (charts/form.js) and copying the
+ * public link.
  */
 import "../charts/index.js";
 import { chartForms } from "../charts/form.js";
 import { downloadCard, paintCard } from "../charts/cards.js";
 import { studio } from "./studio.js";
 import { designPanel } from "./design.js";
+import { richText, richTextMounted } from "./richtext.js";
 import { createAnalytics } from "../libs/surveyr_analytics/src/index.js";
 
 /** Sets the page up; does nothing without #reportConfig. */
@@ -211,19 +213,21 @@ function report() {
     config,
     evaluate,
     answers: () => shown,
-    // after the studio swaps its panes in: the new cards drawn, the new chart panels and Design panel set up, the text
-    // answered
+    // after the studio swaps its panes in: the new cards drawn, the new chart panels and Design panel set up, the rich
+    // text editors marked, the text answered
     remount: (scope) => {
       mount(JSON.parse(document.getElementById("reportConfig").textContent).summaries);
       chartForms(config, scope);
       designPanel(scope, designOptions);
+      richTextMounted(scope);
       if (config.dataUrl) evaluate();
     },
   });
 
-  // the studio's Design panel (the PDF's accent and cover pattern)
+  // the studio's Design panel (the PDF's accent and cover pattern) and its sections' rich text
   const designOptions = { title: config.pdf.title, failed: config.strings.notSaved };
   designPanel(document, designOptions);
+  richText();
 
   // named query rows: added from the template, removed, numbered queries[0][name], ...; answers follow the edits
   const expressionList = document.querySelector("[data-report-expressions]");

@@ -9,8 +9,8 @@ namespace App\Support\Reports;
  *
  *   {sections: [{id, title, body, charts: [{id, form, kind, title, rules}]}]}
  *
- * A section has a title, its text (body: paragraphs split by blank lines, where `query:{…}` tokens are answered by
- * SurveyQL; App\Support\Reports\Queries) and its charts, beside the text when there's one, under it when there are
+ * A section has a title, its text (body: a small Markdown subset, App\Support\Reports\RichText, where `query:{…}`
+ * tokens are answered by SurveyQL; App\Support\Reports\Queries) and its charts, beside the text when there's one, under it when there are
  * more: each one a Visualize chart (kind and rules as App\Support\Analytics\ChartRules cleans them) of one of the
  * report's forms (form: the form's hash). normalise() completes anything stored; what's posted is cleaned
  * against the forms by ReportEditorController.
@@ -126,16 +126,6 @@ class Document
         }
 
         return null;
-    }
-
-    /**
-     * Paragraphs of a section's text: split at blank lines, single line breaks kept.
-     *
-     * @return list<string>
-     */
-    public static function paragraphs(string $body): array
-    {
-        return array_values(array_filter(array_map('trim', preg_split('/\n\s*\n/u', $body) ?: []), fn (string $paragraph) => $paragraph !== ''));
     }
 
     /**

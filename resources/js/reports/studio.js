@@ -312,7 +312,7 @@ export function studio({ config, evaluate, remount, answers }) {
   root.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || !event.target.matches("[data-studio-section-title]")) return;
     event.preventDefault();
-    event.target.closest("[data-studio-item]")?.querySelector("textarea")?.focus();
+    event.target.closest("[data-studio-item]")?.querySelector("[data-rich-editor]")?.focus();
   });
   window.addEventListener("pagehide", flush);
   // Preview shows the draft: what's still being typed is saved first

@@ -88,6 +88,7 @@
     </template>
 
     @include('app.reports.partials.studio.picker')
+    @include('app.reports.partials.studio.rich-bar')
     @include('app.reports.partials.studio.add-form')
     @include('app.reports.partials.queries')
     @foreach ($forms as $formHash => $form)

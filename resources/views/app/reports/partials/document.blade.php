@@ -2,8 +2,9 @@
     A report's document as readers see it (the reading page, the preview, the public link): its title and description,
     the filters each form is counted through, then its sections (blank ones left out; with nothing to show, an empty
     state in the middle of the page): a title, the text, and the charts (one beside the text, more two
-    across under it; on paper too). `query:{…}` tokens become a [data-report-query] span: resources/js/reports/index.js
-    answers them with SurveyQL, or, with $answers given (the public link), they show the answers saved at publishing.
+    across under it; on paper too). The text is rich (App\Support\Reports\RichText: paragraphs, lists, marks, links);
+    `query:{…}` tokens become a [data-report-query] span: resources/js/reports/index.js answers them with SurveyQL, or,
+    with $answers given (the public link), they show the answers saved at publishing.
     $report, $document, $summaries (by chart id), $forms (by hash), $answers (null or [query => text]), $showTitle, $numbered (each heading
     with its number, matching the public link's contents).
 --}}
@@ -48,8 +49,8 @@
 
     @foreach ($shown as $index => $section)
         @php
-            $paragraphs = App\Support\Reports\Document::paragraphs($section['body']);
-            $split = count($section['charts']) === 1 && $paragraphs;
+            $text = App\Support\Reports\RichText::blocks($section['body']) ? App\Support\Reports\RichText::html($section['body'], $answers) : null;
+            $split = count($section['charts']) === 1 && $text;
         @endphp
         <section class="pc-report-section" id="section-{{ $section['id'] }}" @if ($section['title'] !== '') aria-labelledby="sectionTitle-{{ $section['id'] }}" @endif>
             @if ($section['title'] !== '')
@@ -60,12 +61,8 @@
             @endif
 
             <div @class(['pc-report-split' => $split, 'flex flex-col gap-3' => ! $split])>
-                @if ($paragraphs)
-                    <div class="flex min-w-0 flex-col gap-3">
-                        @foreach ($paragraphs as $paragraph)
-                            <p class="pc-report-text">{{ App\Support\Reports\Queries::html($paragraph, $answers) }}</p>
-                        @endforeach
-                    </div>
+                @if ($text)
+                    <div class="flex min-w-0 flex-col gap-3">{{ $text }}</div>
                 @endif
 
                 @if ($section['charts'])

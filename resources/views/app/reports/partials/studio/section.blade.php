@@ -1,6 +1,7 @@
 {{--
     A section on the studio's canvas: a head (its handle, dragged to reorder; its number; its title, typed in place;
-    what it holds; copy and remove), its text typed in place (saved as it's typed; the live numbers it asks for listed
+    what it holds; copy and remove), its rich text edited in place (bold, lists, links…: reports/richtext.js; saved as
+    it's typed into the hidden body field; its live numbers chips, and listed
     under it, answered by reports/index.js), its charts (beside the text when there's one, two across under it when there are
     more) and Attach chart. Clicking it selects it. $section, $index, $report, $summaries, $forms
 --}}
@@ -37,9 +38,10 @@
 
     <div @class(['pc-studio-section-body', 'pc-report-split' => count($section['charts']) === 1])>
         <div class="pc-studio-text">
-            <textarea class="pc-studio-body" name="body" rows="3" maxlength="{{ App\Support\Reports\Document::BODY_MAX }}" aria-label="{{ __('Section text') }}"
-                placeholder="{{ __('Write here. A blank line starts a new paragraph; query:{…} puts in a live number, e.g. query:{:alias | count}.', ['alias' => $forms->first()?->pivot->alias ?? 'form']) }}"
-                data-studio-autosave="{{ $saveUrl }}" data-studio-grow>{{ $section['body'] }}</textarea>
+            {{-- the text as it reads, edited in place (resources/js/reports/richtext.js), which writes it to the hidden field the studio saves --}}
+            <div class="pc-studio-body pc-studio-rich" contenteditable="true" role="textbox" aria-multiline="true" aria-label="{{ __('Section text') }}" spellcheck="true"
+                data-rich-editor data-placeholder="{{ __('Write here. Select text to format it; type query:{…} to put in a live number, e.g. query:{:alias | count}.', ['alias' => $forms->first()?->pivot->alias ?? 'form']) }}">{{ App\Support\Reports\RichText::html($section['body'], null, editing: true) }}</div>
+            <textarea name="body" maxlength="{{ App\Support\Reports\Document::BODY_MAX }}" hidden data-studio-autosave="{{ $saveUrl }}" data-rich-source>{{ $section['body'] }}</textarea>
             <div class="pc-studio-asked" data-studio-asked @if ($asked->isEmpty()) hidden @endif>
                 @foreach ($asked as $query)
                     <span class="pc-studio-chip"><code class="pc-mono">{{ $query }}</code><span class="pc-report-query" data-report-query="{{ $query }}">…</span></span>
