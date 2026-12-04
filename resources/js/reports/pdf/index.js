@@ -12,7 +12,7 @@ import boldUrl from "../../../fonts/NunitoSans-Bold.ttf?url";
 import { readSections } from "./model.js";
 import { paginate } from "./pages.js";
 import { render } from "./render.js";
-import { FONT, FONT_SEMIBOLD, PAGE } from "./theme.js";
+import { accentRamp, applyAccent, FONT, FONT_SEMIBOLD, PAGE } from "./theme.js";
 
 /** A font file as base64, as jsPDF's virtual file system takes it. */
 async function base64(url) {
@@ -46,12 +46,13 @@ const fileName = (title) => `${title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice
 /**
  * Builds the PDF of the report under `root` ([data-report]) and downloads it.
  *
- * @param {{analytics: object, root: Element, meta: {title: string, description: ?string, published: string, sources: ?string, strings: object}, onProgress?: Function}} options
+ * @param {{analytics: object, root: Element, meta: {title: string, description: ?string, published: string, sources: ?string, look: object, strings: object}, onProgress?: Function}} options
  */
 export async function exportPdf({ analytics, root, meta, onProgress }) {
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: [PAGE.width, PAGE.height], compress: true });
   await addFonts(doc);
   doc.setProperties({ title: meta.title, subject: meta.description || "", creator: meta.creator || "" });
+  applyAccent(accentRamp(meta.look));
 
   const pages = paginate(doc, readSections(root));
   await render(doc, pages, analytics, meta, onProgress);

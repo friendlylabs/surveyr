@@ -10,6 +10,7 @@ use App\Support\Analytics\ChartInput;
 use App\Support\Analytics\ChartRules;
 use App\Support\Analytics\Questions;
 use App\Support\Reports\Document;
+use App\Support\Reports\Look;
 use App\Support\Reports\Queries;
 use App\Support\Reports\ReportData;
 use App\Support\SubmissionFilters;
@@ -29,7 +30,7 @@ use Illuminate\View\View;
  * it), each typed in place and saved as it's typed (inline, no reload); adding, duplicating, reordering and removing
  * them; the charts in a section (Visualize's chart fields, of one of the report's forms), their visual switched on the
  * card; Publish (the draft becomes what readers see, with its query answers as the editor's browser worked them out)
- * and Discard (the draft goes back to what's published).
+ * and Discard (the draft goes back to what's published); and the PDF's design, saved apart from the draft.
  */
 class ReportEditorController extends Controller
 {
@@ -285,6 +286,20 @@ class ReportEditorController extends Controller
         return $this->jsonSuccess(__(':title published', ['title' => $report->title]));
     }
 
+    /**
+     * Saves the PDF's design (the Design panel: accent and cover pattern) and returns it complete. It isn't part of the
+     * draft, so the next PDF downloaded uses it at once, published or not; the panel stays as it is.
+     */
+    public function updateLook(Request $request, Report $report): JsonResponse
+    {
+        Gate::authorize('update', $report);
+        $report->look = Look::fromInput($request->validate(Look::rules()));
+        $report->save();
+        $this->look = Look::of($report);
+
+        return $this->jsonSuccess(__('Design saved'));
+    }
+
     /** Throws the draft's changes away: it goes back to what's published. */
     public function discard(Report $report): JsonResponse
     {
@@ -405,5 +420,6 @@ class ReportEditorController extends Controller
         Route::post('/{report}/charts/{chart}/delete', [self::class, 'destroyChart'])->name('reports.charts.destroy');
         Route::post('/{report}/publish', [self::class, 'publish'])->name('reports.publish');
         Route::post('/{report}/discard', [self::class, 'discard'])->name('reports.discard');
+        Route::post('/{report}/look', [self::class, 'updateLook'])->name('reports.look');
     }
 }

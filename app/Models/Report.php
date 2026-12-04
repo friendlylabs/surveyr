@@ -51,6 +51,7 @@ class Report extends Model
             'content' => 'array',
             'queries' => 'array',
             'answers' => 'array',
+            'look' => 'array',
             'published_at' => 'datetime',
         ];
     }

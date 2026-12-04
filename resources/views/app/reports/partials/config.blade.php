@@ -33,8 +33,9 @@
         'blankText' => __('Section :number has no title, text or charts. Write in it or remove it, then publish.'),
         'blankOk' => __('Got it'),
     ],
-    // Download (resources/js/reports/pdf): the cover's lines and the document's words
+    // Download (resources/js/reports/pdf): the cover's lines, the report's design and the document's words
     'pdf' => [
+        'look' => App\Support\Reports\Look::of($report),
         'title' => $report->title,
         'description' => $report->description,
         'published' => $report->published_at ? __('Published :date', ['date' => $report->published_at->format('j M Y')]) : __('Not yet published'),

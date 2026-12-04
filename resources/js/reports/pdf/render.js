@@ -1,16 +1,24 @@
 /**
- * Draws the paginated report (pages.js) onto a jsPDF document: the cover (white, with a pattern of dots and bars on its
- * right), the contents on a deep green panel (each entry a link to its section), and each section's pages on the app's
- * grey ground with the brand's strip across the top, the section's "01" number and title, and the report's name and
- * the page number in a pill along the foot. A card is drawn white, as on screen: its title and how many answered, its
- * figures, its chart (ApexCharts, drawn off screen at the card's size in the light palette and copied in as vector graphics by svg2pdf,
- * with its legend drawn here, as ApexCharts draws legends in HTML), or its table, then its notes.
+ * Draws the paginated report (pages.js) onto a jsPDF document, in the report's accent: the cover (white, its generative
+ * pattern on the right, patterns.js), the contents on a deep panel of the accent (each entry a link to its section),
+ * and each section's pages on the app's grey ground with the accent's strip across the top, the section's "01" number
+ * and title, and the report's name and the page number in a pill along the foot; the other pages show a faint corner of
+ * the pattern unless the report turns it off. A card is drawn white, as on screen: its title and how many answered,
+ * its figures, its chart (ApexCharts, drawn off screen at the card's size in the light palette and copied in as vector
+ * graphics by svg2pdf, with its legend drawn here, as ApexCharts draws legends in HTML), or its table, then its notes.
  */
 import { BODY_TOP, BODY_WIDTH, COLOR, FONT, FOOTER_BASELINE, HEADER_BASELINE, MARGIN, PAGE, PALETTE, resolveTokens } from "./theme.js";
 import { drawLine, fit, style, width, wrap } from "./text.js";
+import { AREA, patternShapes } from "./patterns.js";
 
 /** A card's padding, and the heights its parts take. */
 const PAD = 20;
+
+/** How far the pattern's faint corner reaches into the other pages. */
+const CORNER = 300;
+
+/** The accent's ramp as applyAccent set it: ink, mid, accent, light, tint. */
+const ramp = () => [COLOR.deep, COLOR.brandInk, COLOR.brand, COLOR.brandMid, COLOR.brandSoft];
 const TABLE_ROW = 26;
 const LEGEND_ROW = 20;
 
@@ -71,30 +79,39 @@ function heading(doc, title, number, continuedLabel) {
 // --- the cover and contents ------------------------------------------------------------------------------------------
 
 /**
- * The cover's pattern, on its right: a field of dots in the brand's softest green, and over it a rising run of rounded
- * bars (a chart, abstracted) in the brand's greens, the tallest bleeding off the top.
+ * Copies pattern shapes (patterns.js, drawn in its AREA field) into the page through svg2pdf: placed at (x, y), scaled,
+ * clipped to the box, or to a quarter circle hung from the box's top right corner, and see-through by `opacity`.
  */
-function coverPattern(doc) {
-  const left = 760;
-  doc.setFillColor(COLOR.brandSoft);
-  for (let x = left; x <= PAGE.width + 10; x += 24) {
-    for (let y = 12; y <= PAGE.height + 10; y += 24) doc.circle(x, y, 2.2, "F");
+async function drawPattern(doc, shapes, { x, y, width: boxWidth, height: boxHeight, scale = 1, opacity = 1, quarter = false }) {
+  if (!shapes) return;
+  const clip = quarter ? `<circle cx="${boxWidth}" cy="0" r="${Math.min(boxWidth, boxHeight)}"/>` : `<rect width="${boxWidth}" height="${boxHeight}"/>`;
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${boxWidth}" height="${boxHeight}" viewBox="0 0 ${boxWidth} ${boxHeight}">`
+    + `<defs><clipPath id="patternClip">${clip}</clipPath></defs>`
+    + `<g clip-path="url(#patternClip)"><g opacity="${opacity}" transform="scale(${scale})">${shapes}</g></g></svg>`;
+  const svg = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
+  // svg2pdf measures what it draws, so the SVG is in the page (out of sight) while it does
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-20000px;top:0;";
+  host.append(svg);
+  document.body.append(host);
+  try {
+    await doc.svg(svg, { x, y, width: boxWidth, height: boxHeight });
+  } finally {
+    host.remove();
   }
-  const bars = [
-    [880, 330, COLOR.brandSoft],
-    [960, 250, COLOR.brandMid],
-    [1040, 400, COLOR.brandMid],
-    [1120, 520, COLOR.brand],
-    [1200, 760, COLOR.brand],
-  ];
-  bars.forEach(([x, height, colour]) => {
-    doc.setFillColor(colour);
-    doc.roundedRect(x, PAGE.height - height, 56, height + 20, 8, 8, "F");
-  });
 }
 
-function cover(doc, meta) {
-  coverPattern(doc);
+/** The faint corner of the pattern on the other pages: its light shades on a light page, its mid ones on the dark contents. */
+async function pageCorner(doc, look, dark) {
+  if (!look.pages || look.pattern === "none") return;
+  const quiet = dark ? [COLOR.brandInk, COLOR.brandInk, COLOR.brandInk, COLOR.brandInk, COLOR.deepRule] : [COLOR.brandMid, COLOR.brandMid, COLOR.brandMid, COLOR.brandSoft, COLOR.brandSoft];
+  const shapes = patternShapes(look.pattern, look.seed, quiet, dark ? COLOR.deep : COLOR.surfaceAlt);
+  await drawPattern(doc, shapes, { x: PAGE.width - CORNER, y: 0, width: CORNER, height: CORNER, scale: 0.62, opacity: dark ? 0.55 : 0.6, quarter: true });
+}
+
+async function cover(doc, meta) {
+  const look = meta.look;
+  await drawPattern(doc, patternShapes(look.pattern, look.seed, ramp(), "#ffffff"), { x: PAGE.width - AREA.width, y: 0, width: AREA.width, height: AREA.height });
   const top = 230;
   doc.setFillColor(COLOR.brand);
   doc.rect(MARGIN, top, 56, 6, "F");
@@ -123,8 +140,9 @@ function cover(doc, meta) {
 }
 
 /** The contents on the deep green panel: each section's number large in the brand colour, its title, its page. */
-function contents(doc, page, meta) {
+async function contents(doc, page, meta) {
   paint(doc, COLOR.deep);
+  await pageCorner(doc, meta.look, true);
   style(doc, 26, "bold", COLOR.white);
   doc.text(meta.strings.contents, MARGIN, HEADER_BASELINE);
   if (page.continued) {
@@ -344,17 +362,20 @@ async function drawCard(doc, block, analytics, strings) {
 /**
  * Draws every page; `onProgress(done, total)` after each.
  *
- * @param {object} meta {title, description, published, sources, strings}
+ * @param {object} meta {title, description, published, sources, look, strings}: look as App\Support\Reports\Look::of()
+ *   gives it, the accent already applied (applyAccent)
  */
 export async function render(doc, pages, analytics, meta, onProgress = () => {}) {
   for (let index = 0; index < pages.length; index++) {
     if (index > 0) doc.addPage();
     const page = pages[index];
-    if (page.type === "cover") cover(doc, meta);
-    if (page.type === "contents") contents(doc, page, meta);
+    if (page.type === "cover") await cover(doc, meta);
+    if (page.type === "contents") await contents(doc, page, meta);
     if (page.type === "section") {
-      // the app's grey ground with the brand's strip across the top; the cards sit on it in white
+      // the app's grey ground with the pattern's faint corner and the accent's strip across the top; the cards sit on
+      // it in white
       paint(doc, COLOR.surfaceAlt);
+      await pageCorner(doc, meta.look, false);
       doc.setFillColor(COLOR.brand);
       doc.rect(0, 0, PAGE.width, 6, "F");
       const title = page.section.title || fill(meta.strings.section, { number: page.section.number });

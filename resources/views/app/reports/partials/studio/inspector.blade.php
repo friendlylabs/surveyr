@@ -2,7 +2,8 @@
     The studio's inspector: the settings of what's selected (reports/index.js shows one block, by data-studio-inspect):
       section: what it holds, its charts (each selects that chart), Attach chart, copy and remove;
       chart:   its form, Visualize's chart fields (filled from the chart, saved with Save chart), move and remove;
-      form:    its name in queries, its filters (their own panel) and taking it out of the report.
+      form:    its name in queries, its filters (their own panel) and taking it out of the report;
+      design:  the PDF's accent and cover pattern (studio/inspect-design).
     $document, $forms, $panels, $summaries, $report
 --}}
 <aside class="pc-studio-inspector" aria-label="{{ __('Inspector') }}">
@@ -115,5 +116,7 @@
                 @endif
             </div>
         @endforeach
+
+        @include('app.reports.partials.studio.inspect-design')
     </div>
 </aside>

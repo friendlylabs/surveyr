@@ -1,7 +1,9 @@
 /**
  * The PDF's look: a 16:9 page, its margins and type, and the app's light palette (app.css @theme: the PDF is always
- * light, whatever theme the reader has on). Every length is in PDF points; the page is drawn at 1280 × 720.
+ * light, whatever theme the reader has on), its brand colours following the report's accent (applyAccent). Every length
+ * is in PDF points; the page is drawn at 1280 × 720.
  */
+import { PALETTES, rampFrom, rgb } from "../../surveyjs/palettes.js";
 
 export const PAGE = { width: 1280, height: 720 };
 
@@ -61,16 +63,42 @@ export const COLOR = {
   brand: TOKENS["--color-pc-brand"],
   brandSoft: TOKENS["--color-pc-brand-soft"],
   brandInk: TOKENS["--color-pc-brand-ink"],
-  // the PDF's own shades of the brand: the contents' deep green panel and its rules, and a mid green for the cover's
-  // pattern
-  deep: "#0f2a24",
+  // the PDF's own shades of the accent (applyAccent sets them from the report's): the contents' deep panel and its
+  // rules, and a light shade
+  deep: "#0e3b32",
   deepRule: "#2c4a42",
-  brandMid: "#8fdcc9",
+  brandMid: "#7fd8c3",
   white: "#ffffff",
 };
 
 /** Categorical series colours, in the charts' order (analytics PALETTE). */
 export const PALETTE = [1, 2, 3, 4, 5, 6, 7, 8].map((step) => TOKENS[`--color-pc-chart-${step}`]);
+
+/** One colour part way to another (0 keeps the first, 1 gives the second). */
+function mix(from, to, amount) {
+  const [a, b] = [rgb(from), rgb(to)];
+  return `#${a.map((value, index) => Math.round(value + (b[index] - value) * amount).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** A look's accent ramp (App\Support\Reports\Look): its palette's, or one worked out around its custom colour. */
+export function accentRamp(look) {
+  return look?.palette === "custom" && look.color ? rampFrom(look.color) : (PALETTES[look?.palette] || PALETTES.surveyr).ramp;
+}
+
+/**
+ * Points the PDF's brand colours at the report's accent ramp (ink, mid, accent, light, tint; Look in
+ * App\Support\Reports): the strip, the numbers and the first chart colour take the accent, the chips and the page pill
+ * its tint with its mid as their text, the contents panel its ink. Set once at the start of each export, before
+ * anything is drawn.
+ *
+ * @param {string[]} ramp
+ */
+export function applyAccent(ramp) {
+  const [ink, mid, accent, light, tint] = ramp;
+  Object.assign(COLOR, { brand: accent, brandInk: mid, brandSoft: tint, brandMid: light, deep: ink, deepRule: mix(ink, light, 0.2) });
+  Object.assign(TOKENS, { "--color-pc-brand": accent, "--color-pc-brand-ink": mid, "--color-pc-brand-soft": tint, "--color-pc-chart-1": accent });
+  PALETTE[0] = accent;
+}
 
 /** Options with every "--color-…" string swapped for its light value (charts/index.js resolveTokens, light only). */
 export function resolveTokens(value) {

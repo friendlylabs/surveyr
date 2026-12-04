@@ -4219,6 +4219,11 @@
   .pc-studio-inspector > .pc-studio-pane {
     @apply w-80;
   }
+  /* the Design panel (previews, swatches, pattern tiles) gets a wider inspector */
+  .pc-studio:not(.pc-studio-idle) .pc-studio-inspector:has([data-studio-inspect="design"]:not([hidden])),
+  .pc-studio-inspector:has([data-studio-inspect="design"]:not([hidden])) > .pc-studio-pane {
+    @apply w-96;
+  }
   /* the pane toggles look like the header's other buttons: the pane showing or not is their state */
   .pc-btn.pc-btn-secondary[data-studio-toggle][aria-pressed="true"] {
     @apply border-pc-border bg-pc-surface text-pc-text-2 hover:bg-pc-surface-soft hover:text-pc-text-2;
@@ -4401,6 +4406,52 @@
   }
   .pc-studio-inspect-foot {
     @apply flex items-center gap-2 border-t border-pc-border-soft pt-4;
+  }
+  /* the Design panel (studio/inspect-design, reports/design.js): previews of the PDF, accent swatches, pattern tiles;
+     a choice is marked by a ring in ink round it */
+  .pc-look-previews {
+    @apply grid grid-cols-2 gap-2;
+  }
+  .pc-look-previews figcaption {
+    @apply mt-1 text-center text-[11px] text-pc-muted;
+  }
+  .pc-look-thumb,
+  .pc-look-tile {
+    @apply block overflow-hidden rounded-pc-control border border-pc-border-soft bg-white;
+  }
+  .pc-look-thumb > svg,
+  .pc-look-tile > svg {
+    @apply block h-auto w-full;
+  }
+  /* round swatches on one line (the nine palettes and the custom colour); the chosen one ringed a step out */
+  .pc-look-swatches {
+    @apply grid grid-cols-10 gap-1.5;
+  }
+  .pc-look-swatch {
+    @apply relative block aspect-square w-full cursor-pointer rounded-full;
+  }
+  .pc-look-swatch > span {
+    @apply grid size-full place-items-center rounded-full text-xs text-white shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)];
+  }
+  .pc-look-swatch:has(input[type="radio"]:checked) {
+    @apply ring-2 ring-pc-muted-2 ring-offset-2 ring-offset-pc-surface;
+  }
+  .pc-look-pattern:has(input:checked) {
+    @apply ring-2 ring-pc-ink ring-offset-1 ring-offset-pc-surface;
+  }
+  .pc-look-swatch:has(input:focus-visible),
+  .pc-look-pattern:has(input:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-pc-brand;
+  }
+  /* the custom colour's picker covers its circle, unseen, so a click on the circle opens it */
+  .pc-look-custom > input[type="color"] {
+    @apply absolute inset-0 size-full cursor-pointer rounded-full opacity-0;
+  }
+  .pc-look-patterns {
+    @apply grid grid-cols-3 gap-2;
+  }
+  .pc-look-pattern {
+    @apply flex min-w-0 cursor-pointer flex-col gap-1 rounded-pc-control p-0.5 text-[11px] text-pc-text-2;
   }
   .pc-studio-chart-form .pc-tabs-field {
     @apply w-full;

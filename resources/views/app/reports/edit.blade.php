@@ -99,5 +99,7 @@
 
     @push('body')
         <script src="@asset('assets/js/pages/response-filters.js')" defer></script>
+        {{-- the Design panel's "on every page" switch --}}
+        <script src="@asset('assets/js/pc-toggle.js')" defer></script>
     @endpush
 </x-layout-app>
