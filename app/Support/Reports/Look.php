@@ -23,8 +23,13 @@ class Look
     const DEFAULTS = ['palette' => 'surveyr', 'color' => null, 'pattern' => 'contours', 'pages' => true];
 
     /**
-     * The largest seed: 31 bits, so a seed is an integer on 32-bit PHP too (whose largest is 2^31 - 1; Wasmer runs it).
+     * The largest seed: 31 bits, so a seed is an integer on 32-bit PHP too 
      * patterns.js seeds a 32-bit generator, which takes these as they are.
+     * 
+     *  - Unlikely to be a problem on actual production installs, kept here for the sake of Wasmer's 32-bit PHP.
+     *  - The generator is seeded with a 32-bit integer, but the top bit is ignored,
+     *  - so a seed of 2^31 - 1 is the same as one of 2^31 + 1. 
+     *  - The generator's output is still a full 32 bits, so the patterns are still varied.
      */
     const MAX_SEED = 2147483647;
 
