@@ -75,7 +75,23 @@ class ReportLookTest extends TestCase
 
         $look = Look::of($report);
 
-        $this->assertSame(['palette' => 'surveyr', 'color' => null, 'pattern' => 'contours', 'seed' => hexdec(substr($report->hash, 0, 8)), 'pages' => true], $look);
+        $this->assertSame(['palette' => 'surveyr', 'color' => null, 'pattern' => 'contours', 'seed' => hexdec(substr($report->hash, 0, 8)) & Look::MAX_SEED, 'pages' => true], $look);
+    }
+
+    public function test_a_reports_own_seed_stays_within_31_bits(): void
+    {
+        // a hash whose first character sets the top bit gave a float on 32-bit PHP
+        $this->assertSame(0x7FFFFFFF, Look::seedFrom('ffffffff000000000000'));
+        $this->assertSame(0x23F1C2D4, Look::seedFrom('a3f1c2d4000000000000'));
+        $this->assertSame(0x23F1C2D4, Look::seedFrom('23f1c2d4000000000000'));
+        $this->assertSame(0, Look::seedFrom(null));
+    }
+
+    public function test_a_stored_seed_above_the_cap_falls_back_to_the_reports_own(): void
+    {
+        $report = Report::factory()->by($this->owner)->on($this->form)->create(['look' => ['palette' => 'ocean', 'color' => null, 'pattern' => 'rings', 'seed' => 3000000000, 'pages' => true]]);
+
+        $this->assertSame(Look::seedFrom($report->hash), Look::of($report)['seed']);
     }
 
     public function test_a_stored_look_that_no_longer_fits_falls_back_piece_by_piece(): void

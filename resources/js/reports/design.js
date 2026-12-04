@@ -127,7 +127,8 @@ export function designPanel(scope, { title, failed }) {
     custom.checked = true;
   });
   form.querySelector("[data-look-shuffle]").addEventListener("click", () => {
-    form.querySelector("[data-look-seed]").value = String(crypto.getRandomValues(new Uint32Array(1))[0]);
+    // 31 bits: the server keeps seeds to what 32-bit PHP holds as an integer (Look::MAX_SEED)
+    form.querySelector("[data-look-seed]").value = String(crypto.getRandomValues(new Uint32Array(1))[0] >>> 1);
     form.dispatchEvent(new Event("change"));
   });
   form.addEventListener("change", () => {

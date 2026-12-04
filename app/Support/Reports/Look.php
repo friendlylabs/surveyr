@@ -22,8 +22,11 @@ class Look
     /** What a report starts with: the app's own green and contour lines, on every page. */
     const DEFAULTS = ['palette' => 'surveyr', 'color' => null, 'pattern' => 'contours', 'pages' => true];
 
-    /** The largest seed: patterns.js seeds a 32-bit generator. */
-    const MAX_SEED = 4294967295;
+    /**
+     * The largest seed: 31 bits, so a seed is an integer on 32-bit PHP too (whose largest is 2^31 - 1; Wasmer runs it).
+     * patterns.js seeds a 32-bit generator, which takes these as they are.
+     */
+    const MAX_SEED = 2147483647;
 
     /**
      * Validation rules for the choices; a custom accent needs its colour.
@@ -80,9 +83,16 @@ class Look
         ];
     }
 
-    /** A report's own seed: the first eight hex characters of its hash. */
+    /**
+     * A report's own seed: the first eight hex characters of its hash, less their top bit (MAX_SEED). Worked out in two
+     * parts, since hexdec() of all eight gives a float on 32-bit PHP once that bit is set.
+     */
     public static function seedFrom(?string $hash): int
     {
-        return preg_match('/^[0-9a-f]{8}/', (string) $hash) ? hexdec(substr($hash, 0, 8)) : 0;
+        if (! preg_match('/^[0-9a-f]{8}/', (string) $hash)) {
+            return 0;
+        }
+
+        return ((hexdec($hash[0]) & 0x7) << 28) | hexdec(substr($hash, 1, 7));
     }
 }
