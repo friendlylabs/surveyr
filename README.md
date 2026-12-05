@@ -115,9 +115,11 @@ issue first so we can talk it through.
 
 ## Licence
 
-Surveyr is open-source software that builds on proprietary SurveyJS components for building forms and showing them to
-respondents. Whatever the use, you need a developer licence from SurveyJS to use those components. See the
-[SurveyJS licensing page](https://surveyjs.io/licensing) and the [EULA](https://surveyjs.io/Developer-License-Agreement.pdf).
+Surveyr is an open-source software that leverages proprietary
+[SurveyJS components](https://surveyjs.io/survey-creator/documentation/overview) for its form-building capability.
+Regardless of the use case, you are required to obtain a developer license from SurveyJS to use the component in the
+platform. For more information on licensing, please refer to the [SurveyJS licensing page](https://surveyjs.io/licensing)
+and the [EULA](https://surveyjs.io/Developer-License-Agreement.pdf).
 
 ## Credits
 

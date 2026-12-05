@@ -8,9 +8,10 @@
             <a href="https://play.google.com/store/apps/details?id=co.surveyr.collect" class="font-semibold" target="_blank" rel="noopener">{{ __('Get it on Google Play') }}</a>
         </p>
         <p class="m-0 mt-auto pt-3 text-xs text-pc-muted">
-            {{ __(':name is open source and builds on proprietary SurveyJS components; using it requires a SurveyJS developer license.', ['name' => config('app.name')]) }}
-            {!! __('See the :licensing and :eula.', [
-                'licensing' => '<a href="https://surveyjs.io/licensing" rel="nofollow noopener" target="_blank">'.e(__('licensing page')).'</a>',
+            {!! __(':name is an open-source software that leverages proprietary :components for its form-building capability. Regardless of the use case, you are required to obtain a developer license from SurveyJS to use the component in the platform. For more information on licensing, please refer to the :licensing and the :eula.', [
+                'name' => e(config('app.name')),
+                'components' => '<a href="https://surveyjs.io/survey-creator/documentation/overview" rel="nofollow noopener" target="_blank">'.e(__('SurveyJS components')).'</a>',
+                'licensing' => '<a href="https://surveyjs.io/licensing" rel="nofollow noopener" target="_blank">'.e(__('SurveyJS licensing page')).'</a>',
                 'eula' => '<a href="https://surveyjs.io/Developer-License-Agreement.pdf" rel="nofollow noopener" target="_blank">'.e(__('EULA')).'</a>',
             ]) !!}
         </p>
