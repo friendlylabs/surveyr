@@ -63,11 +63,13 @@
     return retry;
   }
 
-  // the form's theme choices (forms.theme); set up first, as the Creator reads them while it's built
+  /** The form's theme choices (forms.theme); set up first, as the Creator reads them while it's built. */
   let theme = surveyjs.normaliseTheme(config.theme);
 
-  // the Theme category in the survey's settings (property grid), drawn by the Creator's own editors; it reads and
-  // changes `theme`, and is registered before the Creator exists
+  /**
+   * The Theme category in the survey's settings (property grid), drawn by the Creator's own editors; it reads and
+   * changes `theme`, and is registered before the Creator exists.
+   */
   const themeLabels = Object.fromEntries(["Theme", "Style", "Layout", "Palette", "Brand colour", "Mode", "Font", "Background image", "Background opacity (%)", "Page colour", "Image placement", "Cover", "Left half", "Right half",
     "Classic", "Brutalist", "Soft", "Minimal", "Editorial", "Panels", "Panelless", "Custom colour", "Light", "Dark", "Nunito Sans", "System", "Serif", "Mono",
     "Header", "Basic", "Advanced", "Header width", "Form width", "Full width", "Header height (px, 0 fits the content)", "Logo position",
@@ -75,6 +77,7 @@
     "Header background", "None", "Accent", "Custom", "Header colour", "Header image", "Header image opacity (%)"]
     .map((text) => [text, pc.t(text)]));
   surveyjs.addThemeCategory({ labels: themeLabels, get: () => theme, set: (key, value) => chooseTheme(key, value) });
+  const imageMapCategory = surveyjs.addImageMapCategory({ upload: (file) => upload(file) });
 
   const creator = new surveyjs.SurveyCreator({
     showLogicTab: true,
@@ -87,13 +90,13 @@
   creator.autoSaveDelay = 800;
   creator.JSON = config.content;
 
-  // a choice question's toolbar offers choices from a zone (pages/zone-choices.js)
+  /** A choice question's toolbar offers choices from a zone (pages/zone-choices.js). */
   window.pcZoneChoices?.(creator, config.zones || []);
 
   /**
    * The Creator in the app's current theme, in the app's colours: its toolbars and panels on the sheet colour, the
    * canvas behind the form on the page background, the brand colour for its accents, and the border colour around its
-   * light buttons.
+   * light buttons in place of their faint shadow, which left them white on white.
    */
   function applyTheme() {
     const dark = document.documentElement.dataset.pcTheme === "dark";
@@ -111,7 +114,6 @@
         ...(brand ? { "--sjs2-color-project-brand-600": brand } : {}),
         ...(sheet ? { "--sjs2-color-bg-basic-primary": sheet } : {}),
         ...(canvas ? { "--sjs2-color-utility-surface-designer": canvas, "--sjs2-color-utility-surface-survey": canvas } : {}),
-        // its light buttons get a border line in place of their faint shadow, which left them white on white
         ...(border
           ? {
               "--ctr-button-shadow-offset-y": "0px",
@@ -126,8 +128,10 @@
   applyTheme();
   document.addEventListener("pc:theme", applyTheme);
 
-  // the Preview tab shows the form as respondents see it, header included, and keeps any file, signature or recording
-  // in this browser tab only
+  /**
+   * The Preview tab shows the form as respondents see it, header included, and keeps any file, signature or recording
+   * in this browser tab only.
+   */
   creator.onSurveyInstanceCreated.add((_, options) => {
     if (options.area === "designer-tab") designerHeader();
     if (options.area !== "preview-tab") return;
@@ -138,14 +142,13 @@
   /**
    * The settings pane stays on the Preview tab: the Designer's property grid (and its category strip) is shown again
    * when the Preview opens, as the Designer hides it on leaving. The Preview draws the form once, so a change made in
-   * the pane redraws it (refreshPreview).
+   * the pane redraws it (refreshPreview). With Copilot open (pages/assistant.js) it stays the side panel's page on the
+   * Preview too, so the two never show at once; the strip still shows, to leave it for a settings category.
    */
   creator.onActiveTabChanged.add((_, options) => {
     if (options.tabName !== "preview") return;
     const designer = creator.getPlugin("designer");
     if (!designer?.propertyGridTab) return;
-    // Copilot open (pages/assistant.js) stays the side panel's page on the Preview too, so the two never show at once;
-    // the strip still shows, to leave it for a settings category
     if (creator.sidebar?.activePage === "surveyr-copilot") {
       designer.updateTabControl();
       return;
@@ -160,9 +163,12 @@
     if (creator.activeTab === "preview") creator.getPlugin("preview")?.update();
   }, 400);
 
+  /**
+   * A change redraws the Preview and marks the form unsaved; the Designer's header follows "Make the title and
+   * description visible" as it's ticked.
+   */
   creator.onModified.add((_, options) => {
     refreshPreview();
-    // the Designer's header follows "Make the title and description visible" as it's ticked
     if (options?.name === "showTitle") designerHeader();
     if (conflict) return;
     dirty = true;
@@ -171,6 +177,7 @@
 
   const surveyRetry = retrying(() => dirty && !conflict && creator.saveSurvey());
 
+  /** Saves the form; offline or on a server error it's tried again on its own (a change in between saves sooner). */
   creator.saveSurveyFunc = async (saveNo, callback) => {
     if (conflict) {
       callback(saveNo, false);
@@ -229,7 +236,6 @@
       }
       callback(saveNo, true);
     } catch (err) {
-      // offline or a server error: tried again on its own (a change in between saves sooner)
       setStatus("error");
       if (!surveyRetry.failures) toast.error({ message: pc.t("Couldn't save the form. It will be tried again; keep this page open.") });
       surveyRetry.schedule();
@@ -237,7 +243,7 @@
     }
   };
 
-  // leaving with changes that haven't reached the server asks first
+  /** Leaving with changes that haven't reached the server asks first. */
   window.addEventListener("beforeunload", (e) => {
     if (dirty || themePending || status?.dataset.state === "saving") {
       e.preventDefault();
@@ -270,7 +276,26 @@
     return data.url;
   }
 
-  // images (logo, pictures in questions) go to the server instead of into the form as text
+  /**
+   * An Image map's picture and parts are drawn in its hotspot editor, the Image map category of its settings
+   * (resources/js/surveyjs/image-map/panel.js): opened from its toolbar button, and as soon as one is added.
+   */
+  const editImageMap = (question) => imageMapCategory.open(creator, question);
+  creator.onElementGetActions.add((_, options) => {
+    if (options.element.getType?.() !== "hotspot") return;
+    options.actions.unshift({
+      id: "image-map",
+      title: pc.t("Edit image map"),
+      iconName: "icon-hotspot",
+      visibleIndex: 5,
+      action: () => editImageMap(options.element),
+    });
+  });
+  creator.onQuestionAdded.add((_, options) => {
+    if (options.question.getType() === "hotspot" && !options.question.imageLink) editImageMap(options.question);
+  });
+
+  /** Images (logo, pictures in questions) go to the server instead of into the form as text. */
   creator.onUploadFile.add(async (_, options) => {
     try {
       const url = await upload(options.files[0]);
@@ -282,10 +307,15 @@
   });
 
   /*
-   * Theme: style, layout, palette (or a custom colour), mode, font and a background image (resources/js/surveyjs/
-   * theme.js), chosen in the Theme category. Each change applies to the Creator at once (its Preview tab shows the
-   * form in it) and saves a moment later.
-   */
+  |--------------------------------------------------------------------------
+  | Theme
+  |--------------------------------------------------------------------------
+  |
+  | Style, layout, palette (or a custom colour), mode, font and a background image (resources/js/surveyjs/theme.js),
+  | chosen in the Theme category. Each change applies to the Creator at once (its Preview tab shows the form in it)
+  | and saves a moment later.
+  |
+  */
 
   /**
    * Applies the theme to the Creator; its Preview tab shows the form in it. The Designer keeps its editing look but
@@ -300,7 +330,9 @@
   /**
    * The Designer's header, arranged as the advanced header will be: where the logo and the title go, its height and
    * background, as variables on the builder that app.css (.pc-builder[data-header="advanced"]) lays the header out
-   * with. Nothing is written into the form. The Designer's header is hidden when the title isn't shown.
+   * with. Nothing is written into the form. The Designer's header is hidden when the title isn't shown. Each vertical
+   * position has two rows, the logo's over the title's, so the two stack when they share a cell (and sit side by side
+   * when only the column differs).
    */
   function designerHeader() {
     const advanced = theme.headerView === "advanced";
@@ -309,8 +341,6 @@
     if (!advanced) return;
 
     const column = { left: 1, center: 2, right: 3 };
-    // each vertical position has two rows, the logo's over the title's, so the two stack when they share a cell (and
-    // sit side by side when only the column differs)
     const row = { top: 1, middle: 3, bottom: 5 };
     const sameCell = theme.headerLogoX === theme.headerTitleX && theme.headerLogoY === theme.headerTitleY;
     const vars = {
@@ -330,9 +360,11 @@
   }
   applyFormTheme();
 
-  // a theme waiting to be saved counts as unsaved (the beforeunload guard asks first); one save runs at a time and a
-  // change made during it saves again after, so an older theme can never land after a newer one. The wait only
-  // gathers keystrokes into one request: the theme is applied at once and kept here until a save gets through.
+  /**
+   * A theme waiting to be saved counts as unsaved (the beforeunload guard asks first); one save runs at a time and a
+   * change made during it saves again after, so an older theme can never land after a newer one. The wait only
+   * gathers keystrokes into one request: the theme is applied at once and kept here until a save gets through.
+   */
   let themePending = false;
   let themeSaving = false;
   const storeThemeSoon = pc.debounce(storeTheme, 500);
@@ -343,6 +375,12 @@
     storeThemeSoon();
   }
 
+  /**
+   * Saves the theme. A refusal (a choice it won't take) or an ended session isn't sent again; offline or on a server
+   * error it's kept as unsaved and tried again on its own. An image copied from another form comes back at its new
+   * address, taken on unless it was changed meanwhile. A change made during the save goes after it (a failed one
+   * waits for its retry).
+   */
   async function storeTheme() {
     if (themeSaving) return;
     themeSaving = true;
@@ -352,7 +390,6 @@
       const sent = theme;
       const [response, data] = await post(config.themeUrl, sent);
       if (response.status === 422 || response.status === 419) {
-        // refused (a choice it won't take) or the session ended: sending it again won't help
         themeRetry.reset();
         setStatus("error");
         toast.error({ message: response.status === 419 ? pc.t("Your session expired. Reload the page and try again.") : Object.values(data.errors || {})[0]?.[0] || data.message || pc.t("Couldn't save the theme. Try again.") });
@@ -360,7 +397,6 @@
       }
       if (!response.ok) throw new Error("theme");
       themeRetry.reset();
-      // an image copied from another form comes back at its new address; taken on unless it was changed meanwhile
       const adopted = ["backgroundImage", "headerImage"].filter((key) => data.theme && data.theme[key] !== sent[key] && theme[key] === sent[key]);
       if (adopted.length) {
         theme = surveyjs.normaliseTheme({ ...theme, ...Object.fromEntries(adopted.map((key) => [key, data.theme[key]])) });
@@ -368,19 +404,20 @@
       }
       setStatus(dirty || themePending ? "unsaved" : "saved");
     } catch (err) {
-      // offline or a server error: kept as unsaved and tried again on its own
       themePending = true;
       setStatus("error");
       if (!themeRetry.failures) toast.error({ message: pc.t("Couldn't save the theme. It will be tried again; keep this page open.") });
       themeRetry.schedule();
     } finally {
       themeSaving = false;
-      // a change made during the save goes now (a failed one waits for its retry)
       if (themePending && !themeRetry.failures) storeTheme();
     }
   }
 
-  /** Changes one choice (a custom palette starts from the brand green, a custom header from white), applies it and saves. */
+  /**
+   * Changes one choice (a custom palette starts from the brand green, a custom header from white), applies it and
+   * saves.
+   */
   function chooseTheme(key, value) {
     const next = { ...theme, [key]: value };
     if (key === "palette" && value === "custom" && !next.color) next.color = "#19b394";
@@ -413,7 +450,7 @@
     return problems;
   }
 
-  // the Code tab (resources/js/surveyjs/json-editor.js) shows and edits the theme as theme.json
+  /** The Code tab (resources/js/surveyjs/json-editor.js) shows and edits the theme as theme.json. */
   surveyjs.configureJsonEditor({
     theme: {
       get: () => theme,
@@ -421,8 +458,10 @@
     },
   });
 
-  // the Creator assistant (pages/assistant.js), while an admin has it on: it applies its edits through the Creator and
-  // its theme through useTheme, and uploads attached images like the Creator's own
+  /**
+   * The Creator assistant (pages/assistant.js), while an admin has it on: it applies its edits through the Creator and
+   * its theme through useTheme, and uploads attached images like the Creator's own.
+   */
   window.pcAssistant?.(creator, { url: config.assistantUrl, getTheme: () => theme, useTheme, upload });
 
   surveyjs.renderSurveyCreator(creator, host);

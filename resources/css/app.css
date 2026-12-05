@@ -1081,6 +1081,355 @@
     @apply flex flex-none items-center gap-2 border-t border-pc-warning-border bg-pc-warning-bg px-7 py-2.5 text-[13px]
       text-pc-warning-text;
   }
+  /* The Image map's hotspot editor (surveyjs/image-map/editor.js), the Image map category of the question's settings in
+     the Creator's side panel (image-map/panel.js), drawn in the property grid's look through the variables it reads
+     (--ctr-*, falling back to the theme's --sjs-*), so it follows the Creator's theme, light or dark. One column: the
+     drawing tools, the picture between them and the view tools, then the parts. The strips, the picture's well and the
+     outline previews take the colour of the grid's fields. */
+  /* the property grid's search has nothing to find in the Image map tab: hidden while it's open */
+  .svc-side-bar__container-content:has(.surveyr-imagemap-host) .spg-container_search > .svc-search {
+    display: none !important;
+  }
+  .svc-side-bar .spg-question:has(.surveyr-imagemap-host),
+  .svc-side-bar .spg-question:has(.surveyr-imagemap-host) .spg-question__content {
+    padding-inline: 0 !important;
+  }
+  .pc-imagemap-editor {
+    --im-font: var(--ctr-font-family, var(--sjs-font-family, var(--font-family)));
+    --im-size: var(--ctr-font-small-size, var(--sjs-font-size-x150, 12px));
+    --im-text: var(--ctr-checkbox-text-color, var(--sjs-layer-1-foreground-100, rgba(0, 0, 0, 0.9)));
+    --im-muted: var(--ctr-label-text-color, var(--sjs-layer-1-foreground-50, rgba(0, 0, 0, 0.5)));
+    --im-well: var(--ctr-editor-background-color, var(--sjs-layer-3-background-500, #f4f4f4));
+    --im-bg: var(--ctr-property-grid-background-color, var(--sjs-layer-1-background-500, #fff));
+    --im-border: var(--ctr-editor-border-color, var(--sjs-border-10, gainsboro));
+    --im-radius: var(--ctr-editor-corner-radius, var(--sjs-corner-radius-x075, 4px));
+    --im-brand: var(--sjs-primary-background-500, #19b394);
+    --im-brand-soft: var(--sjs-primary-background-10, rgba(25, 179, 148, 0.1));
+    --im-danger: var(--sjs-special-red, #e50a3e);
+    --im-unit: var(--sjs-base-unit, 8px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--im-unit);
+    width: 100%;
+    font-family: var(--im-font);
+    color: var(--im-text);
+  }
+  /* a strip of icon buttons sharing its width, the picked tool in the brand's soft tint */
+  .pc-imagemap-tools {
+    display: flex;
+    gap: calc(0.25 * var(--im-unit));
+    padding: calc(0.5 * var(--im-unit));
+    border-radius: var(--im-radius);
+    background: var(--im-well);
+  }
+  .pc-imagemap-tool {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: calc(4 * var(--im-unit));
+    padding: 0;
+    border: 0;
+    border-radius: var(--im-radius);
+    background: transparent;
+    color: var(--im-muted);
+    font-size: calc(2 * var(--im-unit));
+    cursor: pointer;
+  }
+  .pc-imagemap-tool:hover:not(:disabled),
+  .pc-imagemap-tool:focus-visible,
+  .pc-imagemap-tool[aria-pressed="true"] {
+    background: var(--im-brand-soft);
+    color: var(--im-brand);
+    outline: none;
+  }
+  .pc-imagemap-tool:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .pc-imagemap-tool[hidden],
+  .pc-imagemap-tools[hidden] {
+    display: none;
+  }
+  /* the editor's own line icons (image-map/icons.js) */
+  .pc-imagemap-tool svg {
+    flex: none;
+    width: calc(2.5 * var(--im-unit));
+    height: calc(2.5 * var(--im-unit));
+  }
+  /* only says something when it went wrong (an upload refused) */
+  .pc-imagemap-notice {
+    font-size: var(--im-size);
+    color: var(--im-danger);
+  }
+  .pc-imagemap-notice:empty {
+    display: none;
+  }
+  /* the picture's well: as tall as the picture at the panel's width (--im-ratio, set once it has loaded), at most
+     --im-max; zoomed in, the picture pans inside it (hand tool, Space, middle button, a drag on a small screen) */
+  .pc-imagemap-canvas {
+    --im-max: 26rem;
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: var(--im-ratio, 4 / 3);
+    max-height: var(--im-max);
+    min-height: 0;
+    padding: var(--im-unit);
+    border-radius: var(--im-radius);
+    background: var(--im-well);
+    container-type: inline-size;
+    overflow: hidden;
+    touch-action: none;
+    outline: none;
+    /* pans and zooms move it at once: the app's smooth scrolling would lag them */
+    scroll-behavior: auto !important;
+  }
+  .pc-imagemap-canvas--zoomed {
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .pc-imagemap-canvas--zoomed::-webkit-scrollbar {
+    display: none;
+  }
+  .pc-imagemap-canvas--drawing svg {
+    cursor: crosshair;
+  }
+  .pc-imagemap-canvas--pan,
+  .pc-imagemap-canvas--pan svg,
+  .pc-imagemap-canvas--pan .pc-imagemap-part {
+    cursor: grab;
+  }
+  .pc-imagemap-canvas--panning,
+  .pc-imagemap-canvas--panning svg,
+  .pc-imagemap-canvas--panning .pc-imagemap-part {
+    cursor: grabbing;
+  }
+  .pc-imagemap-canvas--pan .pc-imagemap-handle {
+    pointer-events: none;
+  }
+  /* as large as the well allows, in the picture's own proportions, times the zoom; margin: auto centres it and keeps
+     its start reachable once it's larger */
+  .pc-imagemap-stage {
+    position: relative;
+    flex: none;
+    width: calc(min(100cqw, (var(--im-max) - 2 * var(--im-unit)) * var(--im-ratio, 1)) * var(--im-zoom, 1));
+    margin: auto;
+    aspect-ratio: var(--im-ratio, 1);
+    touch-action: none;
+    user-select: none;
+  }
+  .pc-imagemap-stage img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .pc-imagemap-stage svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .pc-imagemap-part {
+    fill: var(--im-brand);
+    fill-opacity: 0.22;
+    stroke: var(--im-brand);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+    cursor: pointer;
+  }
+  .pc-imagemap-part--selected {
+    fill-opacity: 0.4;
+    stroke-width: 3px;
+  }
+  .pc-imagemap-part--draft {
+    fill-opacity: 0.12;
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+  }
+  .pc-imagemap-handle {
+    fill: #fff;
+    stroke: var(--im-brand);
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+    cursor: grab;
+  }
+  .pc-imagemap-handle--still {
+    pointer-events: none;
+  }
+  /* the selected part's name, in the brand colour, under the part */
+  .pc-imagemap-tag {
+    pointer-events: none;
+  }
+  .pc-imagemap-tag rect {
+    fill: var(--im-brand);
+  }
+  .pc-imagemap-tag text {
+    fill: var(--sjs-primary-foreground, #fff);
+    font-family: var(--im-font);
+    font-weight: 600;
+    dominant-baseline: central;
+  }
+  .pc-imagemap-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--im-unit);
+    margin: auto;
+    padding: var(--im-unit);
+    text-align: center;
+    font-size: var(--im-size);
+    color: var(--im-muted);
+    cursor: pointer;
+  }
+  .pc-imagemap-empty i {
+    font-size: calc(4 * var(--im-unit));
+    color: var(--im-brand);
+  }
+  .pc-imagemap-empty strong {
+    font-size: calc(1.75 * var(--im-unit));
+    font-weight: 600;
+    color: var(--im-text);
+  }
+  .pc-imagemap-choose {
+    margin-top: calc(0.5 * var(--im-unit));
+    padding: calc(0.75 * var(--im-unit)) calc(2 * var(--im-unit));
+    border-radius: var(--im-radius);
+    background: var(--im-bg);
+    font-weight: 600;
+    color: var(--im-brand);
+  }
+  .pc-imagemap-empty:hover .pc-imagemap-choose,
+  .pc-imagemap-empty:focus-within .pc-imagemap-choose {
+    background: var(--im-brand);
+    color: var(--sjs-primary-foreground, #fff);
+  }
+  /* the parts: a small heading with their count, then a row each */
+  .pc-imagemap-side-head {
+    display: flex;
+    align-items: center;
+    gap: var(--im-unit);
+    margin-top: var(--im-unit);
+    padding: var(--im-unit) var(--im-unit) 0;
+    border-top: 1px solid var(--im-border);
+    font-size: var(--im-size);
+    font-weight: 600;
+    color: var(--im-muted);
+  }
+  .pc-imagemap-count {
+    padding: 0 calc(0.75 * var(--im-unit));
+    border-radius: calc(1.5 * var(--im-unit));
+    background: var(--im-brand-soft);
+    color: var(--im-brand);
+  }
+  .pc-imagemap-count:empty {
+    display: none;
+  }
+  .pc-imagemap-list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(0.25 * var(--im-unit));
+  }
+  /* a part: a preview of its outline, its name over its value, and a bin shown on the hovered or selected row */
+  .pc-imagemap-row {
+    display: flex;
+    align-items: center;
+    gap: var(--im-unit);
+    padding: calc(0.75 * var(--im-unit)) var(--im-unit);
+    border-radius: var(--im-radius);
+    cursor: pointer;
+    outline: none;
+  }
+  .pc-imagemap-row:hover {
+    background: var(--im-well);
+  }
+  .pc-imagemap-row:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--im-brand);
+  }
+  .pc-imagemap-row--selected,
+  .pc-imagemap-row--selected:hover {
+    background: var(--im-brand-soft);
+  }
+  .pc-imagemap-thumb {
+    flex: none;
+    width: calc(4 * var(--im-unit));
+    height: calc(4 * var(--im-unit));
+    border-radius: var(--im-radius);
+    background: var(--im-well);
+  }
+  .pc-imagemap-thumb .pc-imagemap-part {
+    stroke-width: 1.5px;
+  }
+  .pc-imagemap-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .pc-imagemap-name,
+  .pc-imagemap-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pc-imagemap-name {
+    font-size: calc(1.75 * var(--im-unit));
+    line-height: calc(2.5 * var(--im-unit));
+  }
+  .pc-imagemap-value {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: calc(1.375 * var(--im-unit));
+    line-height: calc(2 * var(--im-unit));
+    color: var(--im-muted);
+  }
+  .pc-imagemap-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: calc(2.5 * var(--im-unit));
+    padding: 0 calc(0.5 * var(--im-unit));
+    border: 0;
+    border-radius: var(--im-radius);
+    background: var(--im-bg);
+    box-shadow: inset 0 0 0 1px var(--im-brand);
+    font: inherit;
+    font-size: calc(1.75 * var(--im-unit));
+    color: var(--im-text);
+    outline: none;
+  }
+  .pc-imagemap-input--value {
+    height: calc(2 * var(--im-unit));
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: calc(1.375 * var(--im-unit));
+  }
+  .pc-imagemap-remove {
+    flex: none;
+    width: calc(4 * var(--im-unit));
+    visibility: hidden;
+  }
+  .pc-imagemap-row:hover .pc-imagemap-remove,
+  .pc-imagemap-row--selected .pc-imagemap-remove,
+  .pc-imagemap-remove:focus-visible {
+    visibility: visible;
+  }
+  .pc-imagemap-remove:hover:not(:disabled),
+  .pc-imagemap-remove:focus-visible {
+    background: color-mix(in srgb, var(--im-danger) 10%, transparent);
+    color: var(--im-danger);
+  }
+  .pc-imagemap-none {
+    margin: 0;
+    padding: var(--im-unit);
+    font-size: var(--im-size);
+    color: var(--im-muted);
+  }
+  /* a small screen only shows the parts (editor.js, --view): no drawing tools, picture upload or list */
+  .pc-imagemap-editor--view [data-draw],
+  .pc-imagemap-editor--view [data-replace],
+  .pc-imagemap-editor--view .pc-imagemap-side-head,
+  .pc-imagemap-editor--view .pc-imagemap-list {
+    display: none;
+  }
   /* The Creator assistant (app/forms/partials/assistant, pages/assistant.js), a page of the Creator's side panel
      (resources/js/surveyjs/copilot.js), drawn in the Creator's own look: its fonts, colours, radii and spacing through
      the same variables its property grid reads (--ctr-*, falling back to the theme's --sjs-*), with its spg-input box

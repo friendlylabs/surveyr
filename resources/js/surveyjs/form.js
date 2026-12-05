@@ -9,6 +9,7 @@
 import "./license.js";
 import "./microphone.js";
 import "./geolocation/index.js";
+import "./image-map/index.js";
 import "./date.js";
 import { Model } from "survey-core";
 import { renderSurvey } from "survey-js-ui";

@@ -95,7 +95,7 @@ class Question
     /** Whether more than one choice can be picked. */
     public function multiple(): bool
     {
-        return in_array($this->type(), ['checkbox', 'tagbox'], true) || ($this->type() === 'imagepicker' && ! empty($this->element['multiSelect']));
+        return in_array($this->type(), ['checkbox', 'tagbox'], true) || (in_array($this->type(), ['imagepicker', 'hotspot'], true) && ! empty($this->element['multiSelect']));
     }
 
     /** Whether it lists an "Other" choice with its own text box. */
@@ -162,7 +162,8 @@ class Question
     }
 
     /**
-     * A rating's steps as value => label: its listed values, else rateMin to rateMax (or rateCount steps) by rateStep.
+     * A rating's steps as value => label: its listed values, else rateMin to rateMax (or rateCount steps) by rateStep,
+     * at most 100 steps whatever the definition says.
      *
      * @return array<string, string>
      */
@@ -181,7 +182,6 @@ class Question
         };
 
         $steps = [];
-        // at most 100 steps, whatever the definition says
         for ($value = $min, $i = 0; $value <= $max && $i < 100; $value += $step, $i++) {
             $steps[(string) $value] = (string) $value;
         }
@@ -189,13 +189,15 @@ class Question
         return $steps;
     }
 
-    /** The summary kind for its type. */
+    /**
+     * The summary kind for its type; a rating stepping 0 to 10 is an NPS (its steps compared as text, as array keys of
+     * numeric strings are ints).
+     */
     private function resolveKind(): string
     {
         return match ($this->type()) {
-            'radiogroup', 'dropdown', 'imagepicker', 'checkbox', 'tagbox' => $this->multiple() ? 'choices' : 'choice',
+            'radiogroup', 'dropdown', 'imagepicker', 'hotspot', 'checkbox', 'tagbox' => $this->multiple() ? 'choices' : 'choice',
             'boolean' => 'boolean',
-            // array keys of numeric strings are ints, so compare as text
             'rating' => array_map('strval', array_keys($this->ratingSteps())) === array_map('strval', range(0, 10)) ? 'nps' : 'rating',
             'ranking' => 'ranking',
             'matrix' => 'matrix',

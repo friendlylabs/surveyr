@@ -42,7 +42,7 @@ class SubmissionFilters
     ];
 
     /** Question types answered with one or more of their choices. */
-    const CHOICE_TYPES = ['radiogroup', 'dropdown', 'checkbox', 'tagbox', 'imagepicker', 'boolean'];
+    const CHOICE_TYPES = ['radiogroup', 'dropdown', 'checkbox', 'tagbox', 'imagepicker', 'hotspot', 'boolean'];
 
     /**
      * Operator labels, for the filter panel and the descriptions.
@@ -71,7 +71,8 @@ class SubmissionFilters
 
     /**
      * The questions a filter can use, with their kind and choices, keyed by name (the panel's config); with a flag group,
-     * its flag first (FLAG: its flags and "Unflagged").
+     * its flag first (FLAG: its flags and "Unflagged"). Only plain names are filterable, as the name goes into a JSON
+     * path.
      *
      * @param  list<array{name: string, title: string, type: string, kind: string, choices: array<string, string>}>  $questions
      * @return array<string, array{title: string, kind: string, choices: array<string, string>}>
@@ -84,7 +85,6 @@ class SubmissionFilters
             $fields[self::FLAG] = ['title' => __('Flag'), 'kind' => 'choice', 'choices' => $choices];
         }
         foreach ($questions as $question) {
-            // the name goes into a JSON path, so only plain names are filterable
             if (preg_match('/^[\pL\pN _.-]+$/u', $question['name']) !== 1) {
                 continue;
             }
@@ -136,7 +136,8 @@ class SubmissionFilters
     }
 
     /**
-     * Narrows a responses query to the (normalised) filters.
+     * Narrows a responses query to the (normalised) filters. Rules on answers read them from the payload; rules on one
+     * question are alternatives, and questions must all match.
      *
      * @param  array{from: ?string, to: ?string, rules: list<array{question: string, operator: string, value: mixed}>}  $filters
      */
@@ -149,12 +150,10 @@ class SubmissionFilters
             $query->whereDate('created_at', '<=', $filters['to']);
         }
 
-        // rules on answers read them from the payload
         if (collect($filters['rules'] ?? [])->contains(fn (array $rule) => ($rule['question'] ?? null) !== self::FLAG)) {
             $query->withAnswers();
         }
 
-        // rules on one question are alternatives; questions must all match
         foreach (collect($filters['rules'] ?? [])->groupBy('question') as $question => $rules) {
             $query->where(function (Builder $group) use ($question, $rules) {
                 foreach ($rules as $rule) {

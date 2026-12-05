@@ -1,0 +1,77 @@
+/*
+ * The Image map question (index.js), in the form theme's variables (theme.js): the picture as large as the question
+ * allows, its parts faint until hovered, picked parts filled with the theme's colour.
+ */
+.surveyr-imagemap {
+  --surveyr-imagemap-primary: var(--sjs-primary-backcolor, #19b394);
+  --surveyr-imagemap-unit: var(--sjs-base-unit, 8px);
+  font-family: var(--sjs-font-family, inherit);
+}
+.surveyr-imagemap__frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.surveyr-imagemap__image {
+  display: block;
+  max-width: 100%;
+  /* a modest size in the form, whatever the picture's own: it keeps its proportions and stays centred */
+  max-height: min(55vh, 440px);
+  height: auto;
+  border-radius: var(--sjs-corner-radius, 4px);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.surveyr-imagemap__parts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.surveyr-imagemap__part {
+  fill: var(--surveyr-imagemap-primary);
+  fill-opacity: 0;
+  stroke: var(--surveyr-imagemap-primary);
+  stroke-opacity: 0;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  transition: fill-opacity 0.12s, stroke-opacity 0.12s;
+  outline: none;
+}
+.surveyr-imagemap__part:hover,
+.surveyr-imagemap__part:focus-visible {
+  fill-opacity: 0.25;
+  stroke-opacity: 0.9;
+}
+.surveyr-imagemap__part--picked,
+.surveyr-imagemap__part--picked:hover {
+  fill-opacity: 0.75;
+  stroke-opacity: 1;
+}
+.surveyr-imagemap__part:focus-visible {
+  stroke-width: 3px;
+}
+.surveyr-imagemap__summary {
+  margin: var(--surveyr-imagemap-unit) 0 0;
+  text-align: center;
+  font-size: calc(1.75 * var(--surveyr-imagemap-unit));
+  color: var(--sjs-general-forecolor, rgba(0, 0, 0, 0.91));
+}
+.surveyr-imagemap__summary--hint {
+  color: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+}
+.surveyr-imagemap__empty {
+  padding: calc(4 * var(--surveyr-imagemap-unit));
+  border-radius: var(--sjs-corner-radius, 4px);
+  background: var(--sjs-editor-background, var(--sjs-general-backcolor-dim-light, #f9f9f9));
+  box-shadow: var(--sjs-shadow-inner, inset 0 1px 2px 0 rgba(0, 0, 0, 0.15));
+  text-align: center;
+  font-size: calc(1.75 * var(--surveyr-imagemap-unit));
+  color: var(--sjs-general-forecolor-light, rgba(0, 0, 0, 0.45));
+}
+/* a read-only answer (a response on display): parts don't invite clicks */
+.surveyr-imagemap__parts:not(:has([tabindex])) .surveyr-imagemap__part {
+  cursor: default;
+}

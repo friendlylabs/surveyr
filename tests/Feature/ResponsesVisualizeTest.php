@@ -148,6 +148,7 @@ class ResponsesVisualizeTest extends TestCase
         $this->visualize(user: $outsider)->assertNotFound();
     }
 
+    /** The default tab is made once, whoever opens the page first. */
     public function test_visualize_starts_with_an_empty_default_tab(): void
     {
         $this->respond(['source' => 'bh']);
@@ -155,7 +156,6 @@ class ResponsesVisualizeTest extends TestCase
         $this->visualize()->assertOk()->assertSee('Default')->assertSee('No charts on this tab')->assertSee('Add chart')->assertDontSee('data-viz-card', false);
         $this->assertSame(['Default'], $this->form->visualizationTabs()->pluck('name')->all());
 
-        // made once, whoever opens the page first
         $viewer = $this->member();
         $this->form->spaces()->attach(Space::factory()->in($this->workspace)->withMember($viewer, SpaceRole::Viewer)->create());
         $this->visualize(user: $viewer)->assertOk()->assertSee('haven&#039;t added charts to this tab yet', false)->assertDontSee('Add tab')->assertDontSee('Add chart');
@@ -172,6 +172,7 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame(['1' => 0, '2' => 0, '3' => 0, '4' => 1, '5' => 0], $this->counts($summaries['service']));
     }
 
+    /** A chart sorted least picked first and limited to 3 adds the rest up as Other values. */
     public function test_a_chart_shows_its_own_rules(): void
     {
         foreach (['bh', 'bh', 'bh', 'rv', 'other', 'none'] as $source) {
@@ -184,7 +185,6 @@ class ResponsesVisualizeTest extends TestCase
 
         $this->assertSame($chart->hash, $summary['name']);
         $this->assertSame('donut', $summary['visuals'][0]);
-        // least picked first, the rest added up as Other values
         $this->assertSame(['River' => 1, 'Other' => 1, 'Other values' => 4], $this->counts($summary));
     }
 
@@ -236,16 +236,17 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame([4, 1], [$summary['answered'], $summary['skipped']]);
     }
 
+    /**
+     * A limit saved with an older chart doesn't hold any more; groups come largest first, each written as it was first.
+     */
     public function test_free_text_groups_match_whatever_their_case_and_every_group_shows(): void
     {
         foreach (['Kongwa', 'kongwa ', 'KONGWA', 'Bahi', 'Bahi', 'Mpwapwa'] as $village) {
             $this->respond(['village' => $village, 'size' => 2]);
         }
 
-        // a limit saved with an older chart doesn't hold any more
         $summary = $this->grouped(['label' => 'village', 'series' => [['question' => 'size', 'aggregate' => 'count']], 'limit' => 2]);
 
-        // largest first, each written as it was first
         $this->assertSame(['Kongwa' => [3], 'Bahi' => [2], 'Mpwapwa' => [1]], $this->groupValues($summary));
     }
 
@@ -323,6 +324,7 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame(1, $this->summaries(['view' => $view->hash])['source']['total']);
     }
 
+    /** The Other answers count the typed Other text and the unlisted value kept in the answer. */
     public function test_a_choice_counts_each_pick_with_other_none_and_unlisted_values(): void
     {
         $this->respond(['source' => 'bh']);
@@ -338,7 +340,6 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame(['Borehole' => 2, 'Other' => 2, 'None' => 1], $this->counts($source));
         $this->assertSame(40.0, $source['categories'][0]['percent']);
         $this->assertSame([7, 5, 1, 1], [$source['total'], $source['answered'], $source['skipped'], $source['unreadable']]);
-        // the typed Other text, and the unlisted value kept in the answer
         $this->assertSame(2, $source['otherAnswers']);
     }
 
@@ -375,6 +376,7 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame(['Treated' => 1, 'Untreated' => 2], $this->counts($this->summaries()['treated']));
     }
 
+    /** Ordered steps default to a line; unordered choices never offer one. */
     public function test_a_rating_lists_every_step_and_averages_them(): void
     {
         $this->respond(['service' => 5]);
@@ -385,13 +387,13 @@ class ResponsesVisualizeTest extends TestCase
         $service = $summaries['service'];
 
         $this->assertSame('rating', $service['kind']);
-        // ordered steps default to a line; unordered choices never offer one
         $this->assertSame(['line', 'bar', 'table'], $service['visuals']);
         $this->assertNotContains('line', $summaries['source']['visuals'] ?? []);
         $this->assertSame(['1' => 0, '2' => 1, '3' => 0, '4' => 1, '5' => 1], $this->counts($service));
         $this->assertSame([3.67, 4.0, 2, 5], [$service['stats']['mean'], $service['stats']['median'], $service['stats']['min'], $service['stats']['max']]);
     }
 
+    /** 3 promoters, 1 passive and 1 detractor of 5 score 60% - 20%. */
     public function test_a_zero_to_ten_rating_gets_a_net_promoter_score(): void
     {
         foreach ([10, 9, 9, 8, 3] as $score) {
@@ -401,7 +403,6 @@ class ResponsesVisualizeTest extends TestCase
         $recommend = $this->summaries()['recommend'];
 
         $this->assertSame('nps', $recommend['kind']);
-        // 3 promoters, 1 passive, 1 detractor of 5: 60% - 20%
         $this->assertSame(40, $recommend['nps']['score']);
         $this->assertSame(60.0, $recommend['nps']['promoters']['percent']);
     }
@@ -487,6 +488,10 @@ class ResponsesVisualizeTest extends TestCase
         $this->form->update(['content' => $content]);
     }
 
+    /**
+     * A point without coordinates is unreadable. The table lists the newest first; the map opens on the question's own
+     * zoom when there's nothing to fit.
+     */
     public function test_locations_are_mapped_with_their_responses_and_counted(): void
     {
         $this->withLocation();
@@ -496,7 +501,6 @@ class ResponsesVisualizeTest extends TestCase
             ['type' => 'Polygon', 'coordinates' => [[[39.2, -6.79], [39.21, -6.79], [39.21, -6.8], [39.2, -6.79]]], 'properties' => ['shapeType' => 'polygon', 'area' => 23500]],
             ['type' => 'Point', 'coordinates' => [39.2, -6.79], 'properties' => ['shapeType' => 'circle', 'radius' => 10]],
         ]]]);
-        // unreadable: a point without coordinates
         $this->respond(['site' => ['type' => 'Point']]);
         $this->respond([]);
 
@@ -508,7 +512,6 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertEqualsWithDelta(23500 + M_PI * 100, $summary['area'], 0.1);
         $this->assertSame([$first->hash, 'RSP-'.$first->number], [$summary['features'][0]['response'], $summary['features'][0]['reference']]);
         $this->assertCount(4, $summary['features']);
-        // the table lists the newest first; the map opens on the question's own zoom when there's nothing to fit
         $this->assertSame($second->hash, $summary['latest'][0]['response']);
         $this->assertSame(15, $summary['map']['zoom']);
 
@@ -535,6 +538,10 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame(['Borehole', 'Borehole', 'River', null], array_column($summary['features'], 'colour'));
     }
 
+    /**
+     * A choice question names a point by its choice's text. The table names each location, and its reference opens the
+     * response in the side panel on this page.
+     */
     public function test_a_map_names_its_points_by_a_question_and_opens_them_in_the_side_panel(): void
     {
         $this->withLocation();
@@ -543,7 +550,6 @@ class ResponsesVisualizeTest extends TestCase
 
         $tab = VisualizationTab::factory()->of($this->form)->create(['name' => 'Schools']);
         VisualizationChart::factory()->on($tab)->question('site', ['caption' => 'village', 'visual' => 'table'])->create();
-        // a choice question names a point by its choice's text
         VisualizationChart::factory()->on($tab)->question('site', ['caption' => 'source'])->create(['position' => 1]);
 
         $page = $this->visualize(['tab' => $tab->hash])->assertOk();
@@ -552,11 +558,32 @@ class ResponsesVisualizeTest extends TestCase
         $this->assertSame(['name' => 'village', 'title' => 'Village'], $byVillage['captionBy']);
         $this->assertSame(['Kongwa Primary', null], array_column($byVillage['features'], 'caption'));
         $this->assertSame(['Borehole', 'River'], array_column($bySource['features'], 'caption'));
-        // the table names each location, and its reference opens the response in the side panel on this page
         $page->assertSeeInOrder(['Village', 'Kongwa Primary'])
             ->assertSee('data-pc-response-open="'.$kongwa->hash.'"', false)
             ->assertSee('id="responsePanel"', false)
             ->assertSee('id="responsesConfig"', false);
+    }
+
+    public function test_image_maps_are_counted_as_choices_by_their_parts_names(): void
+    {
+        $content = $this->form->content;
+        $parts = [
+            ['value' => 'head', 'text' => 'Head', 'shape' => 'circle', 'coords' => [0.5, 0.1, 0.08]],
+            ['value' => 'shoulder', 'text' => ['default' => 'Shoulder', 'sw' => 'Bega'], 'shape' => 'rect', 'coords' => [0.6, 0.2, 0.7, 0.3]],
+        ];
+        $content['pages'][0]['elements'][] = ['type' => 'hotspot', 'name' => 'pain', 'title' => 'Where does it hurt?', 'imageLink' => '/form/x/assets/y', 'choices' => $parts];
+        $content['pages'][0]['elements'][] = ['type' => 'hotspot', 'name' => 'pains', 'multiSelect' => true, 'imageLink' => '/form/x/assets/y', 'choices' => $parts];
+        $this->form->update(['content' => $content]);
+        $this->respond(['pain' => 'shoulder', 'pains' => ['head', 'shoulder']]);
+        $this->respond(['pain' => 'shoulder', 'pains' => ['shoulder']]);
+        $this->respond(['pain' => 'head']);
+
+        $summaries = $this->summaries();
+
+        $this->assertSame('choice', $summaries['pain']['kind']);
+        $this->assertSame(['Head' => 1, 'Shoulder' => 2], $this->counts($summaries['pain']));
+        $this->assertSame('choices', $summaries['pains']['kind']);
+        $this->assertSame(['Head' => 1, 'Shoulder' => 2], $this->counts($summaries['pains']));
     }
 
     public function test_questions_it_cannot_break_down_are_only_counted(): void
@@ -579,13 +606,13 @@ class ResponsesVisualizeTest extends TestCase
         $this->actingAs($this->owner)->getJson(route('forms.responses.visualize.answers', [$this->form, 'question' => 'notes']))->assertUnprocessable();
     }
 
+    /** The first page comes with the page, newest first. */
     public function test_other_texts_come_a_page_at_a_time_over_the_same_responses(): void
     {
         foreach (range(1, 12) as $number) {
             $this->respond(['source' => 'other', 'source-Comment' => "tank $number", 'treated' => $number <= 3], ['created_at' => now()->subMinutes(20 - $number)]);
         }
 
-        // the first page comes with the page, newest first
         $this->chartEverything();
         $this->visualize()->assertSee('tank 12')->assertDontSee('tank 2<', false);
 
@@ -612,9 +639,9 @@ class ResponsesVisualizeTest extends TestCase
             ->assertOk()->assertJsonPath('answers.items.0.text', 'Rain tank')->assertJsonPath('answers.perPage', 10);
     }
 
+    /** A form that stores the Other text as the answer (storeOthersAsComment: false), and a checkbox doing the same. */
     public function test_other_text_kept_as_the_answer_itself_is_listed_too(): void
     {
-        // a form that stores the Other text as the answer (storeOthersAsComment: false), and a checkbox doing the same
         $this->respond(['source' => 'Rain tank']);
         $this->respond(['source' => 'bh']);
         $this->form->update(['content' => ['pages' => [['elements' => [
@@ -626,6 +653,7 @@ class ResponsesVisualizeTest extends TestCase
             ->assertOk()->assertJsonPath('answers.total', 1)->assertJsonPath('answers.items.0.text', 'Brewing');
     }
 
+    /** From the responses table, a saved view still opens there. */
     public function test_a_view_saved_from_visualize_opens_there(): void
     {
         $this->actingAs($this->owner)->postJson(route('forms.views.store', $this->form), [
@@ -634,7 +662,6 @@ class ResponsesVisualizeTest extends TestCase
             'return' => 'visualize',
         ])->assertOk()->assertJsonPath('redirect', route('forms.responses.visualize', [$this->form, 'view' => SubmissionView::where('name', 'Boreholes')->firstOrFail()]));
 
-        // from the responses table it still opens there
         $this->actingAs($this->owner)->postJson(route('forms.views.store', $this->form), ['name' => 'All', 'filters' => json_encode(['rules' => []])])
             ->assertJsonPath('redirect', route('forms.responses', [$this->form, 'view' => SubmissionView::where('name', 'All')->firstOrFail()]));
     }
