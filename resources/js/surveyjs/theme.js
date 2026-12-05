@@ -247,6 +247,9 @@ function styledVariables(c, ramp) {
     ? `0px 0px 0px 2px ${fore}, 4px 4px 0px 0px ${fore}`
     : c.style === "soft" ? `0px 8px 24px -10px ${dark ? "rgba(0, 0, 0, 0.6)" : "rgba(0, 0, 0, 0.2)"}` : "0px 0px 0px 0px transparent";
 
+  const smallShadowHidden = (panelless && !style.hard) || style.flat || !(style.hard || c.style === "soft");
+  const thumbHidden = smallShadowHidden && (panelless || style.flat || fieldFill === "transparent");
+
   return {
     "--sjs-corner-radius": `${style.radius}px`,
     "--sjs-base-unit": "8px",
@@ -274,6 +277,9 @@ function styledVariables(c, ramp) {
     "--sjs-shadow-inner-reset": "inset 0px 0px 0px 0px transparent",
     // radios, checkboxes and the yes / no switch keep a whole ring when the fields are only underlined (theme.css)
     ...(style.underline ? { "--surveyr-decorator-shadow": `inset 0px 0px 0px 1px ${edge}` } : {}),
+    // the yes / no switch's thumb is drawn in the panel colour with the small shadow; where both leave it blank (no
+    // panel or a panel as plain as the field, no shadow) it takes the accent's tint and a ring instead (theme.css)
+    ...(thumbHidden ? { "--surveyr-thumb-fill": "var(--sjs-primary-backcolor-light)", "--surveyr-thumb-shadow": "inset 0px 0px 0px 1px var(--sjs-primary-backcolor)" } : {}),
     // square styles square the pill-shaped controls too: the yes / no switch, rating buttons, ranking items
     ...(style.radius === 0 ? { "--surveyr-control-radius": "0px" } : {}),
     // the editorial style's question titles (theme.css): a serif, whatever the body font

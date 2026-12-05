@@ -24,6 +24,13 @@
   border-radius: var(--surveyr-control-radius, calc(12.5 * var(--sjs-base-unit, var(--base-unit, 8px))));
 }
 
+/* the switch's thumb, where the theme says it would be blank (theme.js): a tint and a ring; SurveyJS's otherwise (a
+   read-only answer keeps its own ring) */
+.sd-root-modern .sd-boolean:not(.sd-boolean--readonly) .sd-boolean__thumb {
+  background-color: var(--surveyr-thumb-fill, var(--sjs-questionpanel-backcolor, var(--sjs-question-background, var(--sjs-general-backcolor, #fff))));
+  box-shadow: var(--surveyr-thumb-shadow, var(--sjs-shadow-small, 0px 1px 2px 0px rgba(0, 0, 0, 0.15)));
+}
+
 /* read-only (a response on display): SurveyJS drops the rings; a theme with its own decorator ring keeps it */
 .sd-root-modern .sd-item--readonly.sd-item--readonly .sd-item__decorator {
   box-shadow: var(--surveyr-decorator-shadow, none);
